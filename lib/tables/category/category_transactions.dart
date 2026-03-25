@@ -1,0 +1,54 @@
+import 'package:flutter/material.dart';
+import 'category_model.dart';
+import '../transactions/transactions_controller.dart';
+
+
+import '../transactions/transaction_list_view.dart';
+import '../../core/settings_controller.dart';
+
+class CategoryTransactions extends StatefulWidget {
+  final CategoryModel category;
+  final SettingsController settingsController;
+
+  const CategoryTransactions({
+    super.key,
+    required this.category,
+    required this.settingsController,
+  });
+
+  @override
+  State<CategoryTransactions> createState() => _CategoryTransactionsState();
+}
+
+class _CategoryTransactionsState extends State<CategoryTransactions> {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          "${widget.category.name} - Transactions",
+          style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: TransactionController().getTransactions(
+          category: widget.category.id,
+          getActiveOnly: !widget.settingsController.showHiddenTransactions,
+        ),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          
+          final transactions = snapshot.data ?? [];
+
+          return TransactionListView(
+            transactions: transactions,
+            settingsController: widget.settingsController,
+            onRefresh: () => setState(() {}),
+          );
+        },
+      ),
+    );
+  }
+}

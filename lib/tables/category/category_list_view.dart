@@ -1,0 +1,137 @@
+import 'package:flutter/material.dart';
+import 'category_model.dart';
+import 'category_controller.dart';
+import 'category_card.dart';
+import 'category_form.dart';
+import 'category_detail.dart';
+import '../../core/settings_controller.dart';
+
+class CategoryListView extends StatefulWidget {
+  final List<CategoryModel> categories;
+  final SettingsController settingsController;
+  final VoidCallback onRefresh;
+  final bool shrinkWrap;
+  final ScrollPhysics? physics;
+
+  const CategoryListView({
+    super.key,
+    required this.categories,
+    required this.settingsController,
+    required this.onRefresh,
+    this.shrinkWrap = false,
+    this.physics,
+  });
+
+  @override
+  State<CategoryListView> createState() => _CategoryListViewState();
+}
+
+class _CategoryListViewState extends State<CategoryListView> {
+  final CategoryController controller = CategoryController();
+
+  void showDeleteDialog(CategoryModel category) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text("Delete Category"),
+          content: const Text("Are you sure? This cannot be undone."),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text("Cancel"),
+            ),
+            TextButton(
+              onPressed: () async {
+                await controller.deleteCategory(category.id!);
+                if (!context.mounted) return;
+                Navigator.pop(context);
+                widget.onRefresh();
+              },
+              child: const Text("Delete"),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.builder(
+      shrinkWrap: widget.shrinkWrap,
+      physics: widget.physics,
+      itemCount: widget.categories.length,
+      itemBuilder: (context, index) {
+        final category = widget.categories[index];
+        return Dismissible(
+          key: ValueKey(category.id),
+          background: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.green.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.only(left: 20),
+            child: const Icon(Icons.edit, color: Colors.green),
+          ),
+          secondaryBackground: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.orange.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 20),
+            child: Icon(
+              category.isActive == false ? Icons.visibility : Icons.block,
+              color: Colors.orange,
+            ),
+          ),
+          confirmDismiss: (direction) async {
+            if (direction == DismissDirection.startToEnd) {
+              final result = await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => CategoryForm(category: category),
+                ),
+              );
+              if (result != null) widget.onRefresh();
+              return false;
+            }
+            if (direction == DismissDirection.endToStart) {
+              category.isActive = !(category.isActive ?? true);
+              await controller.updateCategory(category);
+              widget.onRefresh();
+              return true;
+            }
+            return false;
+          },
+          child: FutureBuilder<double>(
+            future: controller.getBalanceById(category.id!),
+            builder: (context, snapshot) {
+              return CategoryCard(
+                category: category,
+                balance: snapshot.data ?? 0.0,
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => CategoryDetail(
+                        category: category,
+                        settingsController: widget.settingsController,
+                      ),
+                    ),
+                  );
+                  widget.onRefresh();
+                },
+                onLongPress: () => showDeleteDialog(category),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
