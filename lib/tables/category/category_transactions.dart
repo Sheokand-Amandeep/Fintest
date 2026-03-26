@@ -33,7 +33,7 @@ class _CategoryTransactionsState extends State<CategoryTransactions> {
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: TransactionController().getTransactions(
           category: widget.category.id,
-          getActiveOnly: !widget.settingsController.showHiddenTransactions,
+          getActiveOnly: !widget.settingsController.showHiddenItems,
         ),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {

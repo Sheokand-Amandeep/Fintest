@@ -19,7 +19,7 @@ class DatabaseService {
 
     return await openDatabase(
       path,
-      version: 6,
+      version: 7,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -70,9 +70,13 @@ class DatabaseService {
       await db.execute('ALTER TABLE type ADD COLUMN isActive INTEGER DEFAULT 1');
     }
     if (oldVersion < 6) {
-      // SQLite doesn't support adding UNIQUE to existing column directly easily without recreating table,
-      // but we can add a unique index.
       await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_type_name ON type(name)');
+    }
+    if (oldVersion < 7) {
+      // Add new upi column
+      await db.execute('ALTER TABLE type ADD COLUMN upi INTEGER DEFAULT 0');
+      // Merge showQR and showUPI logic: if either was enabled, enable upi.
+      await db.execute('UPDATE type SET upi = 1 WHERE showQR = 1 OR showUPI = 1');
     }
   }
 
@@ -83,17 +87,16 @@ class DatabaseService {
         name TEXT UNIQUE,
         behaviour TEXT,
         isMyAccount INTEGER DEFAULT 0,
-        showQR INTEGER DEFAULT 0,
-        showUPI INTEGER DEFAULT 0,
+        upi INTEGER DEFAULT 0,
         isActive INTEGER DEFAULT 1
       )
     ''');
 
     // Insert default types for fresh install
-    await db.execute("INSERT INTO type (id, name, behaviour, isMyAccount, showQR, showUPI) VALUES (1, 'Real Account', 'General', 1, 1, 1)");
-    await db.execute("INSERT INTO type (id, name, behaviour, isMyAccount, showQR, showUPI) VALUES (2, 'Expense', 'Debtor', 0, 0, 0)");
-    await db.execute("INSERT INTO type (id, name, behaviour, isMyAccount, showQR, showUPI) VALUES (3, 'Income', 'Creditor', 0, 0, 0)");
-    await db.execute("INSERT INTO type (id, name, behaviour, isMyAccount, showQR, showUPI) VALUES (4, 'Person', 'General', 0, 1, 1)");
+    await db.execute("INSERT INTO type (id, name, behaviour, isMyAccount, upi) VALUES (1, 'Real Account', 'General', 1, 1)");
+    await db.execute("INSERT INTO type (id, name, behaviour, isMyAccount, upi) VALUES (2, 'Expense', 'Debtor', 0, 0)");
+    await db.execute("INSERT INTO type (id, name, behaviour, isMyAccount, upi) VALUES (3, 'Income', 'Creditor', 0, 0)");
+    await db.execute("INSERT INTO type (id, name, behaviour, isMyAccount, upi) VALUES (4, 'Person', 'General', 0, 1)");
 
     await db.execute('''
       CREATE TABLE category (

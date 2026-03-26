@@ -22,8 +22,7 @@ class _TypeFormState extends State<TypeForm> {
 
   TypeBehaviour? selectedBehaviour;
   bool isMyAccount = false;
-  bool showQR = false;
-  bool showUPI = false;
+  bool upi = false;
   bool isActive = true;
   bool nameExists = false;
   Timer? _debounce;
@@ -38,8 +37,7 @@ class _TypeFormState extends State<TypeForm> {
     nameController = TextEditingController(text: widget.type?.name ?? "");
     selectedBehaviour = widget.type?.behaviour ?? TypeBehaviour.general;
     isMyAccount = widget.type?.isMyAccount ?? false;
-    showQR = widget.type?.showQR ?? false;
-    showUPI = widget.type?.showUPI ?? false;
+    upi = widget.type?.upi ?? false;
     isActive = widget.type?.isActive ?? true;
     nameController.addListener(() => setState(() {}));
   }
@@ -53,8 +51,7 @@ class _TypeFormState extends State<TypeForm> {
         widget.type!.name = name;
         widget.type!.behaviour = selectedBehaviour;
         widget.type!.isMyAccount = isMyAccount;
-        widget.type!.showQR = showQR;
-        widget.type!.showUPI = showUPI;
+        widget.type!.upi = upi;
         widget.type!.isActive = isActive;
         await controller.updateType(widget.type!);
       } else {
@@ -62,8 +59,7 @@ class _TypeFormState extends State<TypeForm> {
           name: name,
           behaviour: selectedBehaviour,
           isMyAccount: isMyAccount,
-          showQR: showQR,
-          showUPI: showUPI,
+          upi: upi,
           isActive: isActive,
         );
         final id = await controller.insertType(type);
@@ -187,27 +183,15 @@ class _TypeFormState extends State<TypeForm> {
             ),
             SwitchListTile(
               title: const Text(
-                "Show QR",
+                "UPI",
                 style: TextStyle(fontFamily: 'Outfit'),
               ),
               subtitle: const Text(
-                "Show QR scanning feature for categories of this type",
+                "Enable UPI scanning and payments for categories of this type",
                 style: TextStyle(fontSize: 12),
               ),
-              value: showQR,
-              onChanged: (value) => setState(() => showQR = value),
-            ),
-            SwitchListTile(
-              title: const Text(
-                "Show UPI",
-                style: TextStyle(fontFamily: 'Outfit'),
-              ),
-              subtitle: const Text(
-                "Show UPI ID field for categories of this type",
-                style: TextStyle(fontSize: 12),
-              ),
-              value: showUPI,
-              onChanged: (value) => setState(() => showUPI = value),
+              value: upi,
+              onChanged: (value) => setState(() => upi = value),
             ),
             if (isEditing)
               SwitchListTile(

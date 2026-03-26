@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme_controller.dart';
 import '../../core/settings_controller.dart';
+import '../../core/excel_service.dart';
 
 
 class MenuSidebar extends StatelessWidget {
@@ -86,26 +87,58 @@ class MenuSidebar extends StatelessWidget {
                   _buildHeader("Preferences"),
                   _buildSwitchItem(
                     icon: Icons.visibility_off_outlined,
-                    title: "Hidden Transactions",
-                    subtitle: "Show inactive records",
-                    value: settingsController.showHiddenTransactions,
-                    onChanged: (val) => settingsController.setShowHiddenTransactions(val),
+                    title: "Hidden Items",
+                    subtitle: "Show inactive records, categories, and types",
+                    value: settingsController.showHiddenItems,
+                    onChanged: (val) => settingsController.setShowHiddenItems(val),
                   ),
-                  _buildSwitchItem(
-                    icon: Icons.category_outlined,
-                    title: "Hidden Categories",
-                    subtitle: "Show inactive categories",
-                    value: settingsController.showHiddenCategories,
-                    onChanged: (val) => settingsController.setShowHiddenCategories(val),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Divider(height: 32),
                   ),
-                  _buildSwitchItem(
-                    icon: Icons.style_outlined,
-                    title: "Hidden Types",
-                    subtitle: "Show inactive types",
-                    value: settingsController.showHiddenTypes,
-                    onChanged: (val) => settingsController.setShowHiddenTypes(val),
+                  _buildHeader("Data Management"),
+                  _buildMenuItem(
+                    context,
+                    icon: Icons.upload_file_outlined,
+                    title: "Export to Excel",
+                    subtitle: "Download database as .xlsx",
+                    onTap: () async {
+                      final scaffoldMessenger = ScaffoldMessenger.of(context);
+                      Navigator.pop(context);
+                      scaffoldMessenger.showSnackBar(
+                        const SnackBar(content: Text('Exporting database...')),
+                      );
+                      try {
+                         await ExcelService.exportToExcel();
+                      } catch (e) {
+                         scaffoldMessenger.showSnackBar(
+                           SnackBar(content: Text('Export failed: $e')),
+                         );
+                      }
+                    },
+                  ),
+                  _buildMenuItem(
+                    context,
+                    icon: Icons.download_outlined,
+                    title: "Import from Excel",
+                    subtitle: "Restore or update from .xlsx",
+                    onTap: () async {
+                      final scaffoldMessenger = ScaffoldMessenger.of(context);
+                      Navigator.pop(context);
+                      try {
+                        await ExcelService.importFromExcel();
+                        scaffoldMessenger.showSnackBar(
+                          const SnackBar(content: Text('Import completed successfully.')),
+                        );
+                      } catch(e) {
+                        scaffoldMessenger.showSnackBar(
+                          SnackBar(content: Text('Import failed: $e')),
+                        );
+                      }
+                    },
                   ),
                 ],
+
               ),
             ),
             Container(

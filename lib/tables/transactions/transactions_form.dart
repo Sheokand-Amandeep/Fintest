@@ -6,6 +6,7 @@ import '../category/category_controller.dart';
 import '../category/category_model.dart';
 import '../category/category_form.dart';
 import '../../core/widgets/searchable_selector.dart';
+import '../../screens/upi_scanner_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class TransactionForm extends StatefulWidget {
@@ -309,11 +310,89 @@ class _TransactionFormState extends State<TransactionForm> {
     FocusScope.of(context).requestFocus(descFocus);
   }
 
-  void _handleExtraAction() {
-    // Placeholder for extra action
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text("Extra action triggered")));
+  String? _extractUpiId(String qrData) {
+    if (qrData.toLowerCase().startsWith('upi://')) {
+      final uri = Uri.tryParse(qrData);
+      if (uri != null && uri.queryParameters.containsKey('pa')) {
+        return uri.queryParameters['pa'];
+      }
+      final paMatch = RegExp(r'[?&]pa=([^&]+)').firstMatch(qrData);
+      if (paMatch != null) {
+        return paMatch.group(1);
+      }
+    }
+    if (qrData.contains('@')) {
+      final parts = qrData.split(RegExp(r'\s+'));
+      for (var part in parts) {
+        if (part.contains('@')) return part;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _handleExtraAction() async {
+    if (!isFormValid) return;
+
+    final amountText = amountController.text.replaceAll(',', '');
+
+    CategoryModel? toCategory;
+    try {
+      toCategory = toCategories.firstWhere((c) => c.id == selectedToCategoryId);
+    } catch (_) {}
+
+    if (toCategory == null) return;
+
+    bool isTypeUpi = toCategory.type?.upi == true;
+    String? scannedUpiId;
+
+    if (isTypeUpi && toCategory.upiId != null && toCategory.upiId!.isNotEmpty) {
+      // Proceed directly with toCategory.upiId (scannedUpiId is null)
+    } else {
+      // Open scanner
+      final result = await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const UpiScannerScreen()),
+      );
+      if (result == null || result is! String || result.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text("Payment cancelled")));
+        return;
+      }
+      scannedUpiId = _extractUpiId(result) ?? result;
+    }
+
+    final (saved, launched, intentUrl) = await transactionController
+        .processAndSaveUpiPayment(
+          isEditing: isEditing,
+          oldTransaction: widget.transaction,
+          amountStr: amountText,
+          description: descriptionController.text.trim(),
+          fromCategoryId: selectedFromCategoryId!,
+          toCategory: toCategory,
+          date: selectedDate,
+          isActive: isActive,
+          scannedUpiId: scannedUpiId,
+        );
+
+    if (!mounted) return;
+
+    if (saved) {
+      if (!launched) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Could not launch UPI app. Intent URL:\n$intentUrl"),
+            duration: const Duration(seconds: 10),
+          ),
+        );
+      }
+      Navigator.pop(context, true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Could not process UPI payment.")),
+      );
+    }
   }
 
   Future<void> saveTransaction() async {
@@ -492,7 +571,34 @@ class _TransactionFormState extends State<TransactionForm> {
                     child: _buildCategoryItem(context, isTo: !isFromOnLeft),
                   ),
                   GestureDetector(
-                    onTap: _swapFields,
+                    onTap: () {
+                      CategoryModel? fromCat;
+                      CategoryModel? toCat;
+                      try {
+                        fromCat = fromCategories.firstWhere((c) => c.id == selectedFromCategoryId);
+                      } catch (_) {}
+                      try {
+                        toCat = toCategories.firstWhere((c) => c.id == selectedToCategoryId);
+                      } catch (_) {}
+
+                      bool fromIsGeneral = fromCat != null && 
+                          fromCat.type?.behaviour != TypeBehaviour.creditor && 
+                          fromCat.type?.behaviour != TypeBehaviour.debtor;
+                      bool toIsGeneral = toCat != null && 
+                          toCat.type?.behaviour != TypeBehaviour.creditor && 
+                          toCat.type?.behaviour != TypeBehaviour.debtor;
+
+                      if (fromIsGeneral && toIsGeneral) {
+                        final temp = selectedFromCategoryId;
+                        setState(() {
+                          selectedFromCategoryId = selectedToCategoryId;
+                          selectedToCategoryId = temp;
+                        });
+                      } else {
+                        _swapFields();
+                      }
+                    },
+                    onDoubleTap: _swapFields,
                     child: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
@@ -555,58 +661,73 @@ class _TransactionFormState extends State<TransactionForm> {
             const SizedBox(height: 32),
 
             // Save Button & Extra Action Button
-            Row(
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 56,
-                    child: ElevatedButton(
-                      onPressed: isFormValid ? saveTransaction : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: colorScheme.primary,
-                        foregroundColor: colorScheme.onPrimary,
-                        disabledBackgroundColor: colorScheme.onSurface
-                            .withValues(alpha: 0.12),
-                        disabledForegroundColor: colorScheme.onSurface
-                            .withValues(alpha: 0.38),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        elevation: 0,
-                      ),
-                      child: Text(
-                        isEditing ? "Update Transaction" : "Save Transaction",
-                        style: const TextStyle(
-                          fontFamily: 'Outfit',
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+            Builder(
+              builder: (context) {
+                CategoryModel? fromCat;
+                try {
+                  fromCat = fromCategories.firstWhere(
+                    (c) => c.id == selectedFromCategoryId,
+                  );
+                } catch (_) {}
+                final bool showQrButton = fromCat?.type?.isMyAccount == true;
+
+                return Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 56,
+                        child: ElevatedButton(
+                          onPressed: isFormValid ? saveTransaction : null,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: colorScheme.primary,
+                            foregroundColor: colorScheme.onPrimary,
+                            disabledBackgroundColor: colorScheme.onSurface
+                                .withValues(alpha: 0.12),
+                            disabledForegroundColor: colorScheme.onSurface
+                                .withValues(alpha: 0.38),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            elevation: 0,
+                          ),
+                          child: Text(
+                            isEditing
+                                ? "Update Transaction"
+                                : "Save Transaction",
+                            style: const TextStyle(
+                              fontFamily: 'Outfit',
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                SizedBox(
-                  width: 56,
-                  height: 56,
-                  child: ElevatedButton(
-                    onPressed: isFormValid ? _handleExtraAction : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: colorScheme.secondaryContainer,
-                      foregroundColor: colorScheme.onSecondaryContainer,
-                      disabledBackgroundColor: colorScheme.onSurface.withValues(
-                        alpha: 0.12,
+                    if (showQrButton) ...[
+                      const SizedBox(width: 12),
+                      SizedBox(
+                        width: 56,
+                        height: 56,
+                        child: ElevatedButton(
+                          onPressed: isFormValid ? _handleExtraAction : null,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: colorScheme.secondaryContainer,
+                            foregroundColor: colorScheme.onSecondaryContainer,
+                            disabledBackgroundColor: colorScheme.onSurface
+                                .withValues(alpha: 0.12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            padding: EdgeInsets.zero,
+                            elevation: 0,
+                          ),
+                          child: const Icon(Icons.qr_code_scanner_rounded),
+                        ),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      padding: EdgeInsets.zero,
-                      elevation: 0,
-                    ),
-                    child: const Icon(Icons.add_task_rounded),
-                  ),
-                ),
-              ],
+                    ],
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 10),
           ],

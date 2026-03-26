@@ -51,24 +51,21 @@ class _SearchScreenState extends State<SearchScreen> {
       List<Map<String, dynamic>> transactions = [];
 
       if (widget.initialSearchContext == 'Categories') {
-        categories = await _categoryController.searchCategories(query);
+        categories = await _categoryController.searchCategories(
+          query,
+          getActiveOnly: !widget.settingsController.showHiddenItems,
+        );
       } else if (widget.initialSearchContext == 'Transactions') {
-        transactions = await _transactionController.searchTransactions(query);
+        transactions = await _transactionController.searchTransactions(
+          query,
+          getActiveOnly: !widget.settingsController.showHiddenItems,
+        );
       }
 
       if (mounted) {
         setState(() {
-          _categoryResults = categories
-              .where(
-                (c) =>
-                    widget.settingsController.showHiddenCategories ||
-                    c.isActive == true,
-              )
-              .toList();
-          _transactionResults = transactions.where((t) {
-            if (widget.settingsController.showHiddenTransactions) return true;
-            return t['isActive'] == 1;
-          }).toList();
+          _categoryResults = categories;
+          _transactionResults = transactions;
           _isLoading = false;
         });
       }

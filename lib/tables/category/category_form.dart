@@ -376,7 +376,7 @@ class _CategoryFormState extends State<CategoryForm> {
                 ),
                 style: const TextStyle(fontFamily: 'Outfit'),
               ),
-              if (selectedType?.showUPI == true) ...[
+              if (selectedType?.upi == true) ...[
                 const SizedBox(height: 20),
                 TextField(
                   controller: upiIdController,

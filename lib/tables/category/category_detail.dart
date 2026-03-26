@@ -9,6 +9,7 @@ import '../transactions/transaction_list_view.dart';
 import '../../core/utils.dart';
 import '../../core/settings_controller.dart';
 import '../../screens/upi_scanner_screen.dart';
+import '../type/type_detail.dart';
 
 class CategoryDetail extends StatefulWidget {
   final CategoryModel category;
@@ -151,7 +152,7 @@ class _CategoryDetailState extends State<CategoryDetail> {
                     ),
                     const SizedBox(height: 8),
                     if (widget.category.upiId == "" &&
-                        widget.category.type?.showQR == true)
+                        widget.category.type?.upi == true)
                       ElevatedButton.icon(
                         onPressed: _upiScanId,
                         icon: const Icon(
@@ -220,12 +221,33 @@ class _CategoryDetailState extends State<CategoryDetail> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceAround,
                               children: [
-                                _buildQuickStat(
-                                  context,
-                                  Icons.type_specimen_rounded,
-                                  "Type",
-                                  widget.category.type?.name?.toUpperCase() ??
-                                      "N/A",
+                                InkWell(
+                                  onTap: () {
+                                    if (widget.category.type != null) {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => TypeDetail(
+                                            type: widget.category.type!,
+                                            settingsController: widget.settingsController,
+                                          ),
+                                        ),
+                                      ).then((_) {
+                                        if (mounted) setState(() {});
+                                      });
+                                    }
+                                  },
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+                                    child: _buildQuickStat(
+                                      context,
+                                      Icons.type_specimen_rounded,
+                                      "Type",
+                                      widget.category.type?.name?.toUpperCase() ?? "N/A",
+                                      isLink: widget.category.type != null,
+                                    ),
+                                  ),
                                 ),
                                 Container(
                                   width: 1,
@@ -271,8 +293,32 @@ class _CategoryDetailState extends State<CategoryDetail> {
                               ),
                             ],
                           ),
-                          Row(
+                           Row(
                             children: [
+                              _buildActionButton(
+                                context,
+                                icon: Icons.playlist_add_check_rounded,
+                                color: Colors.blue,
+                                tooltip: "Activate All Transactions",
+                                onTap: () async {
+                                  final confirmed = await showDialog<bool>(
+                                    context: context,
+                                    builder: (context) => AlertDialog(
+                                      title: const Text("Bulk Activate"),
+                                      content: const Text("Activate all transactions for this category?"),
+                                      actions: [
+                                        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text("Cancel")),
+                                        TextButton(onPressed: () => Navigator.pop(context, true), child: const Text("Activate")),
+                                      ],
+                                    ),
+                                  );
+                                  if (confirmed == true) {
+                                    await TransactionController().activateAllTransactionsForCategory(widget.category.id!);
+                                    if (mounted) setState(() {});
+                                  }
+                                },
+                              ),
+                              const SizedBox(width: 12),
                               if (widget.category.type?.behaviour ==
                                   TypeBehaviour.creditor)
                                 _buildActionButton(
@@ -418,8 +464,10 @@ class _CategoryDetailState extends State<CategoryDetail> {
     BuildContext context,
     IconData icon,
     String label,
-    String value,
-  ) {
+    String value, {
+    bool isLink = false,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Column(
       children: [
         Icon(icon, size: 20, color: Colors.grey[400]),
@@ -430,6 +478,9 @@ class _CategoryDetailState extends State<CategoryDetail> {
             fontFamily: 'Outfit',
             fontSize: 16,
             fontWeight: FontWeight.bold,
+            color: isLink ? colorScheme.primary : null,
+            decoration: isLink ? TextDecoration.underline : null,
+            decorationColor: isLink ? colorScheme.primary : null,
           ),
         ),
         Text(

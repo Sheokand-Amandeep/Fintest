@@ -5,8 +5,7 @@ class TypeModel {
   String? name;
   TypeBehaviour? behaviour;
   bool? isMyAccount;
-  bool? showQR;
-  bool? showUPI;
+  bool? upi;
   bool? isActive;
 
   TypeModel({
@@ -14,8 +13,7 @@ class TypeModel {
     this.name,
     this.behaviour,
     this.isMyAccount,
-    this.showQR,
-    this.showUPI,
+    this.upi,
     this.isActive = true,
   });
 
@@ -25,8 +23,7 @@ class TypeModel {
       'name': name,
       'behaviour': behaviour?.name,
       'isMyAccount': isMyAccount == true ? 1 : 0,
-      'showQR': showQR == true ? 1 : 0,
-      'showUPI': showUPI == true ? 1 : 0,
+      'upi': upi == true ? 1 : 0,
       'isActive': isActive == false ? 0 : 1,
     };
   }
@@ -42,8 +39,7 @@ class TypeModel {
             )
           : null,
       isMyAccount: map['isMyAccount'] == 1,
-      showQR: map['showQR'] == 1,
-      showUPI: map['showUPI'] == 1,
+      upi: map['upi'] == 1 || map['showQR'] == 1 || map['showUPI'] == 1,
       isActive: map['isActive'] != 0,
     );
   }

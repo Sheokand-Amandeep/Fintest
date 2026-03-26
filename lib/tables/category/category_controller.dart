@@ -139,8 +139,11 @@ class CategoryController {
     List<dynamic> args = [];
 
     /// Active filter
+    /// Active filter (Cascading)
     if (getActiveOnly) {
       conditions.add('c.isActive = ?');
+      args.add(1);
+      conditions.add('t.isActive = ?');
       args.add(1);
     }
 
@@ -181,15 +184,20 @@ class CategoryController {
     });
   }
 
-  Future<List<CategoryModel>> searchCategories(String query) async {
+  Future<List<CategoryModel>> searchCategories(String query, {bool getActiveOnly = false}) async {
     final db = await DatabaseService.database;
     final String searchString = '%$query%';
+
+    String whereClause = "(c.name LIKE ? OR c.description LIKE ? OR t.name LIKE ?)";
+    if (getActiveOnly) {
+      whereClause += " AND c.isActive = 1 AND t.isActive = 1";
+    }
 
     final List<Map<String, dynamic>> maps = await db.rawQuery('''
       SELECT c.*, t.id as typeTableId, t.name as behaviourName, t.behaviour, t.isMyAccount, t.showQR, t.showUPI
       FROM category c
       LEFT JOIN type t ON c.typeId = t.id
-      WHERE c.name LIKE ? OR c.description LIKE ? OR t.name LIKE ?
+      WHERE $whereClause
     ''', [searchString, searchString, searchString]);
 
     return List.generate(maps.length, (i) {
@@ -212,6 +220,16 @@ class CategoryController {
     final db = await DatabaseService.database;
 
     return await db.delete('category', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<int> activateAllCategoriesForType(int typeId) async {
+    final db = await DatabaseService.database;
+    return await db.update(
+      'category',
+      {'isActive': 1, 'updatedAt': DateTime.now().toIso8601String()},
+      where: 'typeId = ?',
+      whereArgs: [typeId],
+    );
   }
 
   Future<bool> categoryExists(String name, {int? excludeId}) async {

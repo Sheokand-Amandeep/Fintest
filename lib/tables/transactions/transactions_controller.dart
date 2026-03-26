@@ -1,4 +1,5 @@
 import 'package:sqflite/sqflite.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/database_service.dart';
 import 'transactions_model.dart';
 import '../category/category_controller.dart';
@@ -53,6 +54,85 @@ class TransactionController {
     );
   }
 
+  /// process and Save UPI Payment
+  Future<(bool saved, bool launched, String intentUrl)> processAndSaveUpiPayment({
+    required bool isEditing,
+    required TransactionModel? oldTransaction,
+    required String amountStr,
+    required String description,
+    required int fromCategoryId,
+    required CategoryModel toCategory,
+    required DateTime date,
+    required bool isActive,
+    required String? scannedUpiId,
+  }) async {
+    String? upiIdToUse = toCategory.upiId;
+
+    if (upiIdToUse == null || upiIdToUse.isEmpty) {
+      if (scannedUpiId != null && scannedUpiId.isNotEmpty) {
+        upiIdToUse = scannedUpiId;
+        if (toCategory.type?.upi == true) {
+          toCategory.upiId = scannedUpiId;
+          await categoryController.updateCategory(toCategory);
+        }
+      } else {
+        return (false, false, "");
+      }
+    }
+
+    final transaction = buildTransaction(
+      isEditing: isEditing,
+      oldTransaction: oldTransaction,
+      amountStr: amountStr,
+      description: description,
+      fromCategoryId: fromCategoryId,
+      toCategoryId: toCategory.id,
+      date: date,
+      isActive: isActive,
+    );
+
+    int transactionId;
+    if (isEditing) {
+      await updateTransaction(transaction);
+      transactionId = transaction.id!;
+    } else {
+      transactionId = await insertTransaction(transaction);
+    }
+
+    String tn = description.trim();
+    if (tn.isEmpty) {
+      tn = toCategory.name ?? "Payment";
+    }
+
+    final Uri upiUri = Uri(
+      scheme: 'upi',
+      host: 'pay',
+      queryParameters: {
+        'pa': upiIdToUse,
+        'pn': 'Amandeep',
+        'tn': tn,
+        'am': amountStr,
+        'cu': 'INR',
+        'tr': transactionId.toString(),
+      },
+    );
+
+    final String intentUrlStr = upiUri.toString();
+    try {
+      // Bypass canLaunchUrl check as it may fail on Android 11+ without manifest queries
+      bool launched = await launchUrl(
+        upiUri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (launched) {
+        return (true, true, intentUrlStr);
+      }
+    } catch (e) {
+      // Ignored
+    }
+    return (true, false, intentUrlStr);
+  }
+
   /// 🔥 NEW: Save handler
   Future<void> saveTransaction({
     required bool isEditing,
@@ -88,8 +168,17 @@ class TransactionController {
     List<dynamic> args = [];
 
     /// Active filter
+    /// Active filter (Cascading)
     if (getActiveOnly) {
       conditions.add('t.isActive = ?');
+      args.add(1);
+      conditions.add('fc.isActive = ?');
+      args.add(1);
+      conditions.add('tc.isActive = ?');
+      args.add(1);
+      conditions.add('ft.isActive = ?');
+      args.add(1);
+      conditions.add('tt.isActive = ?');
       args.add(1);
     }
 
@@ -152,7 +241,7 @@ class TransactionController {
     ''', args);
   }
 
-  Future<List<Map<String, dynamic>>> searchTransactions(String query) async {
+  Future<List<Map<String, dynamic>>> searchTransactions(String query, {bool getActiveOnly = false}) async {
     final db = await DatabaseService.database;
     final String searchString = '%$query%';
 
@@ -167,15 +256,25 @@ class TransactionController {
       args.add(queryAmount);
     }
 
+    String whereClause = "(t.description LIKE ? OR fc.name LIKE ? OR tc.name LIKE ? $amountClause)";
+    
+    if (getActiveOnly) {
+      whereClause += " AND t.isActive = 1 AND fc.isActive = 1 AND tc.isActive = 1 AND ft.isActive = 1 AND tt.isActive = 1";
+    }
+
     return await db.rawQuery('''
       SELECT
         t.*,
         fc.name AS fromCategoryName,
+        fc.isActive AS fromCategoryIsActive,
         ft.name AS fromCategoryType,
+        ft.isActive AS fromCategoryTypeIsActive,
         ft.behaviour AS fromCategoryBehaviour,
         ft.isMyAccount AS fromCategoryIsMyAccount,
         tc.name AS toCategoryName,
+        tc.isActive AS toCategoryIsActive,
         tt.name AS toCategoryType,
+        tt.isActive AS toCategoryTypeIsActive,
         tt.behaviour AS toCategoryBehaviour,
         tt.isMyAccount AS toCategoryIsMyAccount
       FROM transactions t
@@ -183,7 +282,7 @@ class TransactionController {
       LEFT JOIN type ft ON fc.typeId = ft.id
       LEFT JOIN category tc ON tc.id = t.toCategoryId
       LEFT JOIN type tt ON tc.typeId = tt.id
-      WHERE t.description LIKE ? OR fc.name LIKE ? OR tc.name LIKE ? $amountClause
+      WHERE $whereClause
       ORDER BY t.date DESC
     ''', args);
   }
@@ -203,6 +302,16 @@ class TransactionController {
     final db = await DatabaseService.database;
 
     return await db.delete('transactions', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<int> activateAllTransactionsForCategory(int categoryId) async {
+    final db = await DatabaseService.database;
+    return await db.update(
+      'transactions',
+      {'isActive': 1, 'updatedAt': DateTime.now().toIso8601String()},
+      where: '(fromCategoryId = ? OR toCategoryId = ?)',
+      whereArgs: [categoryId, categoryId],
+    );
   }
 
   Future<List<CategoryModel>> getSuggestedCategories({
@@ -230,7 +339,7 @@ class TransactionController {
       final List<Map<String, dynamic>> results = await db.rawQuery('''
         SELECT 
           c.*, 
-          ty.name as behaviourName, ty.behaviour, ty.isMyAccount, ty.showQR, ty.showUPI,
+          ty.name as behaviourName, ty.behaviour, ty.isMyAccount, ty.upi,
           COUNT(*) as frequency, 
           MAX(t.date) as last_used
         FROM transactions t
@@ -248,7 +357,7 @@ class TransactionController {
     final List<Map<String, dynamic>> results = await db.rawQuery('''
       SELECT 
         c.*, 
-        ty.name as behaviourName, ty.behaviour, ty.isMyAccount, ty.showQR, ty.showUPI,
+        ty.name as behaviourName, ty.behaviour, ty.isMyAccount, ty.upi,
         COUNT(*) as frequency, 
         MAX(t.date) as last_used
       FROM transactions t

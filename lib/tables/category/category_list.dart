@@ -38,7 +38,7 @@ class _CategoryListState extends State<CategoryList> {
     return Scaffold(
       body: FutureBuilder<List<CategoryModel>>(
         future: controller.getCategories(
-          getActiveOnly: !widget.settingsController.showHiddenCategories,
+          getActiveOnly: !widget.settingsController.showHiddenItems,
         ),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {

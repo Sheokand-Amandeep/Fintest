@@ -17,6 +17,12 @@ dependencies:
   google_fonts: ^8.0.2
   mobile_scanner: ^3.5.0
   url_launcher: ^6.2.5
+  quick_actions: ^1.1.0
+  flutter_launcher_icons: ^0.14.4
+  excel: ^4.0.3
+  file_picker: ^8.1.5
+  share_plus: ^10.1.2
+  path_provider: ^2.1.5
   
 dev_dependencies:
   flutter_test:
@@ -30,3 +36,9 @@ flutter:
     - assets/fonts/Outfit-Regular.ttf
     - assets/fonts/Outfit-Medium.ttf
     - assets/fonts/Outfit-Bold.ttf
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: false
+  image_path: "assets/app_icon.png"
+  min_sdk_android: 21

@@ -44,7 +44,7 @@ class _TransactionListState extends State<TransactionList> {
     return Scaffold(
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: controller.getTransactions(
-          getActiveOnly: !widget.settingsController.showHiddenTransactions,
+          getActiveOnly: !widget.settingsController.showHiddenItems,
           startDate: widget.startDate,
           endDate: widget.endDate,
         ),

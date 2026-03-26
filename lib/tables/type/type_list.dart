@@ -154,7 +154,7 @@ class _TypeListState extends State<TypeList> {
     return Scaffold(
       body: FutureBuilder<List<TypeModel>>(
         future: controller.getTypes(
-          getActiveOnly: !widget.settingsController.showHiddenTypes,
+          getActiveOnly: !widget.settingsController.showHiddenItems,
         ),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -203,7 +203,7 @@ class _TypeListState extends State<TypeList> {
                         builder: (_) => TypeForm(type: type),
                       ),
                     );
-                    if (result == true) setState(() {});
+                    if (result != null) setState(() {});
                     return false;
                   }
                   if (direction == DismissDirection.endToStart) {
@@ -247,7 +247,7 @@ class _TypeListState extends State<TypeList> {
             context,
             MaterialPageRoute(builder: (context) => const TypeForm()),
           );
-          if (result == true) setState(() {});
+          if (result != null) setState(() {});
         },
         child: const Icon(Icons.add),
       ),

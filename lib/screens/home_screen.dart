@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:learnfrombasics/screens/widgets/home_body.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:quick_actions/quick_actions.dart';
 import '../core/theme_controller.dart';
 import '../core/settings_controller.dart';
+import '../tables/transactions/transactions_form.dart';
 
 import 'widgets/custom_app_bar.dart';
 import 'widgets/bottom_nav_bar.dart';
@@ -37,6 +39,28 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     loadTabOrder();
+    _initQuickActions();
+  }
+
+  void _initQuickActions() {
+    const QuickActions quickActions = QuickActions();
+    quickActions.initialize((String shortcutType) {
+      if (shortcutType == 'new_transaction') {
+        Future.delayed(Duration.zero, () {
+          if (mounted) {
+            TransactionForm.show(context);
+          }
+        });
+      }
+    });
+
+    quickActions.setShortcutItems(<ShortcutItem>[
+      const ShortcutItem(
+        type: 'new_transaction',
+        localizedTitle: 'New Transaction',
+        icon: 'action_new',
+      ),
+    ]);
   }
 
   Future<void> saveTabOrder() async {
