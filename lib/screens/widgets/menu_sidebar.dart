@@ -55,7 +55,7 @@ class MenuSidebar extends StatelessWidget {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        "Finance Manager",
+                        "Fintracker",
                         style: TextStyle(fontFamily: 'Outfit', 
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
@@ -63,6 +63,7 @@ class MenuSidebar extends StatelessWidget {
                           letterSpacing: 0.5,
                         ),
                       ),
+
                     ],
                   ),
                 ),
@@ -148,13 +149,14 @@ class MenuSidebar extends StatelessWidget {
                   const Divider(),
                   const SizedBox(height: 16),
                   Text(
-                    "Balance Management App",
+                    "Fintracker App",
                     style: TextStyle(fontFamily: 'Outfit', 
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: Colors.grey,
                     ),
                   ),
+
                   Text(
                     "v1.0.0",
                     style: TextStyle(fontFamily: 'Outfit', 

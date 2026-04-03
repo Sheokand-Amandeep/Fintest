@@ -3,6 +3,7 @@ import 'type_model.dart';
 import '../category/category_model.dart';
 import '../category/category_controller.dart';
 import '../category/category_list_view.dart';
+import '../category/category_form.dart';
 import '../../core/settings_controller.dart';
 import 'type_controller.dart';
 
@@ -104,26 +105,45 @@ class _TypeDetailState extends State<TypeDetail> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.playlist_add_check_rounded, color: Colors.blue),
-                  onPressed: () async {
-                    final confirmed = await showDialog<bool>(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: const Text("Bulk Activate"),
-                        content: const Text("Activate all categories for this type?"),
-                        actions: [
-                          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text("Cancel")),
-                          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text("Activate")),
-                        ],
-                      ),
-                    );
-                    if (confirmed == true) {
-                      await categoryController.activateAllCategoriesForType(widget.type.id!);
-                      if (mounted) setState(() {});
-                    }
-                  },
-                  tooltip: "Activate All Categories",
+                Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.add_rounded, color: Colors.green),
+                      tooltip: "Add Category",
+                      onPressed: () async {
+                        final result = await Navigator.push<CategoryModel>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => CategoryForm(
+                              initialType: widget.type,
+                            ),
+                          ),
+                        );
+                        if (result != null && mounted) setState(() {});
+                      },
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.playlist_add_check_rounded, color: Colors.blue),
+                      onPressed: () async {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                            title: const Text("Bulk Activate"),
+                            content: const Text("Activate all categories for this type?"),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text("Cancel")),
+                              TextButton(onPressed: () => Navigator.pop(context, true), child: const Text("Activate")),
+                            ],
+                          ),
+                        );
+                        if (confirmed == true) {
+                          await categoryController.activateAllCategoriesForType(widget.type.id!);
+                          if (mounted) setState(() {});
+                        }
+                      },
+                      tooltip: "Activate All Categories",
+                    ),
+                  ],
                 ),
               ],
             ),

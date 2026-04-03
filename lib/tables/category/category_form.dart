@@ -14,8 +14,9 @@ String capitalize(String s) {
 
 class CategoryForm extends StatefulWidget {
   final CategoryModel? category;
+  final TypeModel? initialType;
 
-  const CategoryForm({super.key, this.category});
+  const CategoryForm({super.key, this.category, this.initialType});
 
   @override
   State<CategoryForm> createState() => _CategoryFormState();
@@ -24,11 +25,10 @@ class CategoryForm extends StatefulWidget {
 class _CategoryFormState extends State<CategoryForm> {
   late TextEditingController nameController;
   late TextEditingController descriptionController;
-  late TextEditingController startValueController;
   late TextEditingController upiIdController;
   final CategoryController controller = CategoryController();
   final TypeController typeController = TypeController();
-  
+
   List<TypeModel> availableTypes = [];
   TypeModel? selectedType;
   bool nameExists = false;
@@ -43,7 +43,7 @@ class _CategoryFormState extends State<CategoryForm> {
   // For tracking changes
   late String initialName;
   late int? initialTypeId;
-  late String initialValue;
+  String initialValue = "";
   late String initialDesc;
   late String initialUpiId;
 
@@ -54,15 +54,13 @@ class _CategoryFormState extends State<CategoryForm> {
     super.initState();
 
     initialName = widget.category?.name ?? "";
-    initialTypeId = widget.category?.typeId;
+    initialTypeId = widget.category?.typeId ?? widget.initialType?.id;
     initialDesc = widget.category?.description ?? "";
-    initialValue = widget.category?.startvalue?.toString() ?? "0";
     initialUpiId = widget.category?.upiId ?? "";
 
     nameController = TextEditingController(text: initialName);
-    selectedType = widget.category?.type;
+    selectedType = widget.category?.type ?? widget.initialType;
     descriptionController = TextEditingController(text: initialDesc);
-    startValueController = TextEditingController(text: initialValue);
     upiIdController = TextEditingController(text: initialUpiId);
 
     _loadTypes();
@@ -73,7 +71,10 @@ class _CategoryFormState extends State<CategoryForm> {
     setState(() {
       availableTypes = types;
       if (isEditing && selectedType == null && initialTypeId != null) {
-        selectedType = types.firstWhere((t) => t.id == initialTypeId, orElse: () => types.first);
+        selectedType = types.firstWhere(
+          (t) => t.id == initialTypeId,
+          orElse: () => types.first,
+        );
       }
     });
   }
@@ -81,7 +82,6 @@ class _CategoryFormState extends State<CategoryForm> {
   bool _isDirty() {
     return nameController.text.trim() != initialName ||
         selectedType?.id != initialTypeId ||
-        startValueController.text != initialValue ||
         descriptionController.text.trim() != initialDesc ||
         upiIdController.text.trim() != initialUpiId;
   }
@@ -92,8 +92,13 @@ class _CategoryFormState extends State<CategoryForm> {
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text("Unsaved Changes", style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold)),
-        content: const Text("You have unsaved changes. Do you want to save them before leaving?"),
+        title: Text(
+          "Unsaved Changes",
+          style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold),
+        ),
+        content: const Text(
+          "You have unsaved changes. Do you want to save them before leaving?",
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, 'discard'),
@@ -121,7 +126,6 @@ class _CategoryFormState extends State<CategoryForm> {
   Future<void> saveCategory() async {
     String name = capitalize(nameController.text.trim());
     String description = descriptionController.text.trim();
-    double startvalue = double.tryParse(startValueController.text) ?? 0.0;
     String upiId = upiIdController.text.trim();
 
     if (name.isEmpty) return;
@@ -134,7 +138,6 @@ class _CategoryFormState extends State<CategoryForm> {
         category.typeId = selectedType?.id;
         category.type = selectedType;
         category.description = description;
-        category.startvalue = startvalue;
         category.upiId = upiId;
         category.updatedAt = DateTime.now();
         category.isActive = true;
@@ -145,7 +148,6 @@ class _CategoryFormState extends State<CategoryForm> {
           typeId: selectedType?.id,
           type: selectedType,
           description: description,
-          startvalue: startvalue,
           upiId: upiId,
           isActive: true,
           createdAt: DateTime.now(),
@@ -170,10 +172,6 @@ class _CategoryFormState extends State<CategoryForm> {
     if (selectedType == null) {
       FocusScope.of(context).requestFocus(typeFocus);
       _showTypeSelector();
-      return;
-    }
-    if (startValueController.text.isEmpty) {
-      FocusScope.of(context).requestFocus(valueFocus);
       return;
     }
     FocusScope.of(context).requestFocus(descFocus);
@@ -204,9 +202,23 @@ class _CategoryFormState extends State<CategoryForm> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: TextStyle(fontFamily: 'Outfit', fontSize: 12, color: Colors.grey[600])),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontFamily: 'Outfit',
+                      fontSize: 12,
+                      color: Colors.grey[600],
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(value, style: TextStyle(fontFamily: 'Outfit', fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text(
+                    value,
+                    style: TextStyle(
+                      fontFamily: 'Outfit',
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -255,7 +267,6 @@ class _CategoryFormState extends State<CategoryForm> {
     );
   }
 
-
   String? _extractUpiId(String qrData) {
     if (qrData.isEmpty) return null;
 
@@ -281,7 +292,6 @@ class _CategoryFormState extends State<CategoryForm> {
 
     return null;
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -309,7 +319,8 @@ class _CategoryFormState extends State<CategoryForm> {
             children: [
               Text(
                 "Category Information",
-                style: TextStyle(fontFamily: 'Outfit', 
+                style: TextStyle(
+                  fontFamily: 'Outfit',
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
                 ),
@@ -317,7 +328,11 @@ class _CategoryFormState extends State<CategoryForm> {
               const SizedBox(height: 8),
               Text(
                 "Fill in the details below to ${isEditing ? 'update' : 'create'} your category.",
-                style: TextStyle(fontFamily: 'Outfit', fontSize: 14, color: Colors.grey),
+                style: TextStyle(
+                  fontFamily: 'Outfit',
+                  fontSize: 14,
+                  color: Colors.grey,
+                ),
               ),
               const SizedBox(height: 32),
               TextField(
@@ -329,20 +344,23 @@ class _CategoryFormState extends State<CategoryForm> {
                 },
                 onChanged: (value) {
                   if (_debounce?.isActive ?? false) _debounce!.cancel();
-                  _debounce = Timer(const Duration(milliseconds: 400), () async {
-                    String name = capitalize(value.trim());
-                    if (name.isEmpty) {
+                  _debounce = Timer(
+                    const Duration(milliseconds: 400),
+                    () async {
+                      String name = capitalize(value.trim());
+                      if (name.isEmpty) {
+                        if (!mounted) return;
+                        setState(() => nameExists = false);
+                        return;
+                      }
+                      bool exists = await controller.categoryExists(
+                        name,
+                        excludeId: widget.category?.id,
+                      );
                       if (!mounted) return;
-                      setState(() => nameExists = false);
-                      return;
-                    }
-                    bool exists = await controller.categoryExists(
-                      name,
-                      excludeId: widget.category?.id,
-                    );
-                    if (!mounted) return;
-                    setState(() => nameExists = exists);
-                  });
+                      setState(() => nameExists = exists);
+                    },
+                  );
                 },
                 decoration: InputDecoration(
                   labelText: "Category Name",
@@ -350,7 +368,7 @@ class _CategoryFormState extends State<CategoryForm> {
                   errorText: nameExists ? "Category already exists" : null,
                   prefixIcon: const Icon(Icons.label_outline),
                 ),
-                style: TextStyle(fontFamily: 'Outfit', ),
+                style: TextStyle(fontFamily: 'Outfit'),
                 autofocus: true,
               ),
               const SizedBox(height: 20),
@@ -361,21 +379,6 @@ class _CategoryFormState extends State<CategoryForm> {
                 onTap: _showTypeSelector,
               ),
               const SizedBox(height: 20),
-              TextField(
-                controller: startValueController,
-                focusNode: valueFocus,
-                keyboardType: TextInputType.number,
-                textInputAction: TextInputAction.next,
-                onSubmitted: (_) {
-                  _jumpToNextEmptyField();
-                },
-                decoration: const InputDecoration(
-                  labelText: "Initial Balance",
-                  hintText: "0.00",
-                  prefixIcon: Icon(Icons.account_balance_wallet_outlined),
-                ),
-                style: const TextStyle(fontFamily: 'Outfit'),
-              ),
               if (selectedType?.upi == true) ...[
                 const SizedBox(height: 20),
                 TextField(
@@ -394,7 +397,9 @@ class _CategoryFormState extends State<CategoryForm> {
                       onPressed: () async {
                         final result = await Navigator.push<String>(
                           context,
-                          MaterialPageRoute(builder: (context) => const UpiScannerScreen()),
+                          MaterialPageRoute(
+                            builder: (context) => const UpiScannerScreen(),
+                          ),
                         );
                         if (result != null && mounted) {
                           final extracted = _extractUpiId(result);
@@ -421,7 +426,9 @@ class _CategoryFormState extends State<CategoryForm> {
                 maxLines: 3,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) {
-                  if (!nameExists && selectedType != null && nameController.text.trim().isNotEmpty) {
+                  if (!nameExists &&
+                      selectedType != null &&
+                      nameController.text.trim().isNotEmpty) {
                     saveCategory();
                   }
                 },
@@ -431,14 +438,20 @@ class _CategoryFormState extends State<CategoryForm> {
                   prefixIcon: Icon(Icons.description_outlined),
                   alignLabelWithHint: true,
                 ),
-                style: TextStyle(fontFamily: 'Outfit', ),
+                style: TextStyle(fontFamily: 'Outfit'),
               ),
               const SizedBox(height: 40),
               ElevatedButton(
-                onPressed: (nameExists || selectedType == null) ? null : saveCategory,
+                onPressed: (nameExists || selectedType == null)
+                    ? null
+                    : saveCategory,
                 child: Text(
                   isEditing ? "Update Category" : "Create Category",
-                  style: TextStyle(fontFamily: 'Outfit', fontSize: 16, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontFamily: 'Outfit',
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],
@@ -453,7 +466,6 @@ class _CategoryFormState extends State<CategoryForm> {
     _debounce?.cancel();
     nameController.dispose();
     descriptionController.dispose();
-    startValueController.dispose();
     nameFocus.dispose();
     typeFocus.dispose();
     valueFocus.dispose();

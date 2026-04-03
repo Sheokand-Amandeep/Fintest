@@ -93,7 +93,7 @@ class _CategoryDetailState extends State<CategoryDetail> {
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
-            expandedHeight: 220,
+            expandedHeight: 120,
             pinned: true,
             leading: const BackButton(color: Colors.white),
             flexibleSpace: FlexibleSpaceBar(
@@ -119,35 +119,6 @@ class _CategoryDetailState extends State<CategoryDetail> {
                         fontSize: 24,
                         fontWeight: FontWeight.w600,
                         color: Colors.white.withValues(alpha: 0.9),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    FutureBuilder<double>(
-                      future: CategoryController().getBalanceById(
-                        widget.category.id!,
-                      ),
-                      builder: (context, snapshot) {
-                        final displayBalance = snapshot.data ?? 0.0;
-                        return Text(
-                          "₹${CurrencyFormatter.format(displayBalance)}",
-                          style: const TextStyle(
-                            fontFamily: 'Outfit',
-                            fontSize: 44,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                            letterSpacing: -1,
-                          ),
-                        );
-                      },
-                    ),
-                    Text(
-                      "CURRENT BALANCE",
-                      style: TextStyle(
-                        fontFamily: 'Outfit',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white60,
-                        letterSpacing: 2,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -207,7 +178,7 @@ class _CategoryDetailState extends State<CategoryDetail> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Column(
                   children: [
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     Card(
                       elevation: 8,
                       shadowColor: Colors.black12,
@@ -215,7 +186,7 @@ class _CategoryDetailState extends State<CategoryDetail> {
                         borderRadius: BorderRadius.circular(24),
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.all(12),
                         child: Column(
                           children: [
                             Row(
@@ -229,7 +200,8 @@ class _CategoryDetailState extends State<CategoryDetail> {
                                         MaterialPageRoute(
                                           builder: (_) => TypeDetail(
                                             type: widget.category.type!,
-                                            settingsController: widget.settingsController,
+                                            settingsController:
+                                                widget.settingsController,
                                           ),
                                         ),
                                       ).then((_) {
@@ -239,26 +211,39 @@ class _CategoryDetailState extends State<CategoryDetail> {
                                   },
                                   borderRadius: BorderRadius.circular(8),
                                   child: Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12.0,
+                                      vertical: 8.0,
+                                    ),
                                     child: _buildQuickStat(
                                       context,
                                       Icons.type_specimen_rounded,
                                       "Type",
-                                      widget.category.type?.name?.toUpperCase() ?? "N/A",
+                                      widget.category.type?.name
+                                              ?.toUpperCase() ??
+                                          "N/A",
                                       isLink: widget.category.type != null,
                                     ),
                                   ),
                                 ),
                                 Container(
                                   width: 1,
-                                  height: 40,
+                                  height: 30,
                                   color: Colors.grey[200],
                                 ),
-                                _buildQuickStat(
-                                  context,
-                                  Icons.account_balance_rounded,
-                                  "Initial",
-                                  "₹${CurrencyFormatter.format(widget.category.startvalue ?? 0.0)}",
+                                FutureBuilder<double>(
+                                  future: CategoryController().getBalanceById(
+                                    widget.category.id!,
+                                  ),
+                                  builder: (context, snapshot) {
+                                    final displayBalance = snapshot.data ?? 0.0;
+                                    return _buildQuickStat(
+                                      context,
+                                      Icons.account_balance_rounded,
+                                      "Balance",
+                                      "₹${CurrencyFormatter.format(displayBalance)}",
+                                    );
+                                  },
                                 ),
                               ],
                             ),
@@ -266,7 +251,7 @@ class _CategoryDetailState extends State<CategoryDetail> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 12),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: Row(
@@ -293,7 +278,7 @@ class _CategoryDetailState extends State<CategoryDetail> {
                               ),
                             ],
                           ),
-                           Row(
+                          Row(
                             children: [
                               _buildActionButton(
                                 context,
@@ -305,20 +290,33 @@ class _CategoryDetailState extends State<CategoryDetail> {
                                     context: context,
                                     builder: (context) => AlertDialog(
                                       title: const Text("Bulk Activate"),
-                                      content: const Text("Activate all transactions for this category?"),
+                                      content: const Text(
+                                        "Activate all transactions for this category?",
+                                      ),
                                       actions: [
-                                        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text("Cancel")),
-                                        TextButton(onPressed: () => Navigator.pop(context, true), child: const Text("Activate")),
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context, false),
+                                          child: const Text("Cancel"),
+                                        ),
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context, true),
+                                          child: const Text("Activate"),
+                                        ),
                                       ],
                                     ),
                                   );
                                   if (confirmed == true) {
-                                    await TransactionController().activateAllTransactionsForCategory(widget.category.id!);
+                                    await TransactionController()
+                                        .activateAllTransactionsForCategory(
+                                          widget.category.id!,
+                                        );
                                     if (mounted) setState(() {});
                                   }
                                 },
                               ),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 8),
                               if (widget.category.type?.behaviour ==
                                   TypeBehaviour.creditor)
                                 _buildActionButton(
@@ -350,7 +348,7 @@ class _CategoryDetailState extends State<CategoryDetail> {
                                   onTap: () =>
                                       _openTransactionForm(context, isTo: true),
                                 ),
-                                const SizedBox(width: 12),
+                                const SizedBox(width: 8),
                                 _buildActionButton(
                                   context,
                                   icon: Icons.remove_rounded,

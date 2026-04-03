@@ -110,6 +110,20 @@ class CategoryController {
     return total;
   }
 
+  Future<double> getBalanceByType(int typeId) async {
+    final categories = await getCategories(
+      getActiveOnly: true,
+      typeIds: [typeId],
+    );
+
+    double total = 0;
+    for (var cat in categories) {
+      total += await getBalanceById(cat.id!);
+    }
+    return total;
+  }
+
+
   Future<CategoryModel?> getCategoryById(int id) async {
     final db = await DatabaseService.database;
 

@@ -2,13 +2,20 @@ import 'package:flutter/material.dart';
 import 'category_controller.dart';
 import 'category_model.dart';
 import 'category_form.dart';
+import '../../tables/type/type_model.dart';
 import '../../core/utils.dart';
 import '../../core/settings_controller.dart';
 import 'category_list_view.dart';
 
 class CategoryList extends StatefulWidget {
   final SettingsController settingsController;
-  const CategoryList({super.key, required this.settingsController});
+  final List<TypeBehaviour>? allowedBehaviours;
+  const CategoryList({
+    super.key,
+    required this.settingsController,
+    this.allowedBehaviours,
+  });
+
 
   @override
   State<CategoryList> createState() => _CategoryListState();
@@ -39,7 +46,9 @@ class _CategoryListState extends State<CategoryList> {
       body: FutureBuilder<List<CategoryModel>>(
         future: controller.getCategories(
           getActiveOnly: !widget.settingsController.showHiddenItems,
+          behaviours: widget.allowedBehaviours,
         ),
+
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -75,9 +84,9 @@ class _CategoryListState extends State<CategoryList> {
                               ),
                             ),
                             FutureBuilder<double>(
-                              future: type.behaviour != null
-                                  ? controller.getBalanceByBehaviour(
-                                      type.behaviour!,
+                              future: type.id != null
+                                  ? controller.getBalanceByType(
+                                      type.id!,
                                     )
                                   : Future.value(0.0),
                               builder: (context, snapshot) {

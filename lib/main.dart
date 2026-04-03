@@ -40,6 +40,7 @@ class MyApp extends StatelessWidget {
 
       builder: (context, _) {
         return MaterialApp(
+          title: 'Fintracker',
           debugShowCheckedModeBanner: false,
           themeMode: themeController.themeMode,
           theme: AppTheme.lightTheme,

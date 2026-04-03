@@ -334,63 +334,110 @@ class _TransactionFormState extends State<TransactionForm> {
     if (!isFormValid) return;
 
     final amountText = amountController.text.replaceAll(',', '');
+    final description = descriptionController.text.trim();
 
     CategoryModel? toCategory;
     try {
       toCategory = toCategories.firstWhere((c) => c.id == selectedToCategoryId);
     } catch (_) {}
-
     if (toCategory == null) return;
 
-    bool isTypeUpi = toCategory.type?.upi == true;
-    String? scannedUpiId;
+    final bool isGeneral = toCategory.type?.behaviour == TypeBehaviour.general;
+    final bool isDebtor = toCategory.type?.behaviour == TypeBehaviour.debtor;
+    final String categoryName = toCategory.name ?? 'Payment';
 
-    if (isTypeUpi && toCategory.upiId != null && toCategory.upiId!.isNotEmpty) {
-      // Proceed directly with toCategory.upiId (scannedUpiId is null)
-    } else {
-      // Open scanner
-      final result = await Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const UpiScannerScreen()),
-      );
-      if (result == null || result is! String || result.isEmpty) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(
+    if (isGeneral) {
+      final bool hasUpi =
+          toCategory.upiId != null && toCategory.upiId!.isNotEmpty;
+
+      if (hasUpi) {
+        // ── General + stored UPI ID: save → launch ──
+        // await transactionController.saveUpiTransaction(
+        //   isEditing: isEditing,
+        //   oldTransaction: widget.transaction,
+        //   amountStr: amountText,
+        //   description: description,
+        //   fromCategoryId: selectedFromCategoryId!,
+        //   toCategory: toCategory,
+        //   date: selectedDate,
+        //   isActive: isActive,
+        // );
+        // if (!mounted) return;
+        // Navigator.pop(context, true);
+        await transactionController.launchUpiUrl(
+          upiId: toCategory.upiId!,
+          amountStr: amountText,
+          description: description,
+          categoryName: categoryName,
+        );
+      } else {
+        // ── General + no UPI ID: scan → save ID to category → save → launch ──
+        final result = await Navigator.push<String>(
           context,
-        ).showSnackBar(const SnackBar(content: Text("Payment cancelled")));
-        return;
-      }
-      scannedUpiId = _extractUpiId(result) ?? result;
-    }
+          MaterialPageRoute(builder: (context) => const UpiScannerScreen()),
+        );
+        if (!mounted) return;
+        if (result == null || result.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Invalid QR CODE !!!")),
+          ); //Payment cancelled
+          return;
+        }
+        final scannedId = _extractUpiId(result) ?? result;
 
-    final (saved, launched, intentUrl) = await transactionController
-        .processAndSaveUpiPayment(
+        await transactionController.saveUpiTransaction(
           isEditing: isEditing,
           oldTransaction: widget.transaction,
           amountStr: amountText,
-          description: descriptionController.text.trim(),
+          description: description,
           fromCategoryId: selectedFromCategoryId!,
           toCategory: toCategory,
           date: selectedDate,
           isActive: isActive,
-          scannedUpiId: scannedUpiId,
+          upiIdToSave: scannedId,
         );
-
-    if (!mounted) return;
-
-    if (saved) {
-      if (!launched) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text("Could not launch UPI app. Intent URL:\n$intentUrl"),
-            duration: const Duration(seconds: 10),
-          ),
+        if (!mounted) return;
+        Navigator.pop(context, true);
+        await transactionController.launchUpiUrl(
+          upiId: scannedId,
+          amountStr: amountText,
+          description: description,
+          categoryName: categoryName,
         );
       }
-      Navigator.pop(context, true);
+    } else if (isDebtor) {
+      // // ── Debtor: save first → scan → launch (don't store UPI ID) ──
+      // await transactionController.saveUpiTransaction(
+      //   isEditing: isEditing,
+      //   oldTransaction: widget.transaction,
+      //   amountStr: amountText,
+      //   description: description,
+      //   fromCategoryId: selectedFromCategoryId!,
+      //   toCategory: toCategory,
+      //   date: selectedDate,
+      //   isActive: isActive,
+      // );
+      // if (!mounted) return;
+      // Navigator.pop(context, true);
+
+      final result = await Navigator.push<String>(
+        context,
+        MaterialPageRoute(builder: (context) => const UpiScannerScreen()),
+      );
+      if (result == null || result.isEmpty) return;
+      final scannedId = _extractUpiId(result) ?? result;
+
+      await transactionController.launchUpiUrl(
+        upiId: scannedId,
+        amountStr: amountText,
+        description: description,
+        categoryName: categoryName,
+      );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not process UPI payment.")),
+        const SnackBar(
+          content: Text("UPI payment not supported for this category type."),
+        ),
       );
     }
   }
@@ -575,17 +622,23 @@ class _TransactionFormState extends State<TransactionForm> {
                       CategoryModel? fromCat;
                       CategoryModel? toCat;
                       try {
-                        fromCat = fromCategories.firstWhere((c) => c.id == selectedFromCategoryId);
+                        fromCat = fromCategories.firstWhere(
+                          (c) => c.id == selectedFromCategoryId,
+                        );
                       } catch (_) {}
                       try {
-                        toCat = toCategories.firstWhere((c) => c.id == selectedToCategoryId);
+                        toCat = toCategories.firstWhere(
+                          (c) => c.id == selectedToCategoryId,
+                        );
                       } catch (_) {}
 
-                      bool fromIsGeneral = fromCat != null && 
-                          fromCat.type?.behaviour != TypeBehaviour.creditor && 
+                      bool fromIsGeneral =
+                          fromCat != null &&
+                          fromCat.type?.behaviour != TypeBehaviour.creditor &&
                           fromCat.type?.behaviour != TypeBehaviour.debtor;
-                      bool toIsGeneral = toCat != null && 
-                          toCat.type?.behaviour != TypeBehaviour.creditor && 
+                      bool toIsGeneral =
+                          toCat != null &&
+                          toCat.type?.behaviour != TypeBehaviour.creditor &&
                           toCat.type?.behaviour != TypeBehaviour.debtor;
 
                       if (fromIsGeneral && toIsGeneral) {

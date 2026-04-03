@@ -54,6 +54,8 @@ class _TypeFormState extends State<TypeForm> {
         widget.type!.upi = upi;
         widget.type!.isActive = isActive;
         await controller.updateType(widget.type!);
+        if (!mounted) return;
+        Navigator.pop(context, widget.type!);
       } else {
         TypeModel type = TypeModel(
           name: name,

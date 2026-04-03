@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:learnfrombasics/screens/widgets/home_body.dart';
+import 'package:fintracker/screens/widgets/home_body.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:quick_actions/quick_actions.dart';
 import '../core/theme_controller.dart';
@@ -26,13 +26,15 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  String activeTab = "Categories";
+  String activeTab = "Balance";
+
   DateTime? _startDate;
   DateTime? _endDate;
   List<Map<String, dynamic>> tabs = [
-    {"label": "Categories", "icon": Icons.category},
-    {"label": "Types", "icon": Icons.style_outlined},
+    {"label": "Balance", "icon": Icons.account_balance_wallet_outlined},
+    {"label": "PNL", "icon": Icons.analytics_outlined},
     {"label": "Transactions", "icon": Icons.list_rounded},
+
   ];
 
   @override

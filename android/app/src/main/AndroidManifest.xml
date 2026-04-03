@@ -9,7 +9,7 @@
     </intent>
     </queries>
     <application
-        android:label="learnfrombasics"
+        android:label="Fintracker"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
         <activity

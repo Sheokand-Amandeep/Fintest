@@ -1,5 +1,9 @@
+import 'dart:io';
 import 'package:sqflite/sqflite.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:android_intent_plus/android_intent.dart';
+
+
 import '../../core/database_service.dart';
 import 'transactions_model.dart';
 import '../category/category_controller.dart';
@@ -54,8 +58,9 @@ class TransactionController {
     );
   }
 
-  /// process and Save UPI Payment
-  Future<(bool saved, bool launched, String intentUrl)> processAndSaveUpiPayment({
+  /// Save a UPI-related transaction and optionally update the category's UPI ID.
+  /// Returns the saved transaction's ID (or existing ID when editing).
+  Future<int?> saveUpiTransaction({
     required bool isEditing,
     required TransactionModel? oldTransaction,
     required String amountStr,
@@ -64,20 +69,13 @@ class TransactionController {
     required CategoryModel toCategory,
     required DateTime date,
     required bool isActive,
-    required String? scannedUpiId,
+    String?
+    upiIdToSave, // If non-null, saves this UPI ID to the category record
   }) async {
-    String? upiIdToUse = toCategory.upiId;
-
-    if (upiIdToUse == null || upiIdToUse.isEmpty) {
-      if (scannedUpiId != null && scannedUpiId.isNotEmpty) {
-        upiIdToUse = scannedUpiId;
-        if (toCategory.type?.upi == true) {
-          toCategory.upiId = scannedUpiId;
-          await categoryController.updateCategory(toCategory);
-        }
-      } else {
-        return (false, false, "");
-      }
+    // Optionally persist the UPI ID to the category
+    if (upiIdToSave != null && upiIdToSave.isNotEmpty) {
+      toCategory.upiId = upiIdToSave;
+      await categoryController.updateCategory(toCategory);
     }
 
     final transaction = buildTransaction(
@@ -91,46 +89,56 @@ class TransactionController {
       isActive: isActive,
     );
 
-    int transactionId;
     if (isEditing) {
       await updateTransaction(transaction);
-      transactionId = transaction.id!;
+      return transaction.id;
     } else {
-      transactionId = await insertTransaction(transaction);
+      return await insertTransaction(transaction);
     }
+  }
 
-    String tn = description.trim();
-    if (tn.isEmpty) {
-      tn = toCategory.name ?? "Payment";
-    }
+  /// Build and launch a UPI deep link using a pure URL (no Android intent).
+  /// Uses LaunchMode.externalNonBrowserApplication so the UPI app opens
+  /// as a fully separate task, not overlaid on top of the Flutter app.
+  Future<bool> launchUpiUrl({
+    required String upiId,
+    required String amountStr,
+    required String description,
+    required String categoryName,
+  }) async {
+    final String tn =
+        description.trim().isNotEmpty ? description.trim() : categoryName;
+    final String upiUrlStr =
+        'upi://pay?pa=${Uri.encodeComponent(upiId)}'
+        '&pn=Amandeep'
+        '&tn=${Uri.encodeComponent(tn)}'
+        '&am=$amountStr'
+        '&cu=INR';
 
-    final Uri upiUri = Uri(
-      scheme: 'upi',
-      host: 'pay',
-      queryParameters: {
-        'pa': upiIdToUse,
-        'pn': 'Amandeep',
-        'tn': tn,
-        'am': amountStr,
-        'cu': 'INR',
-        'tr': transactionId.toString(),
-      },
-    );
-
-    final String intentUrlStr = upiUri.toString();
-    try {
-      // Bypass canLaunchUrl check as it may fail on Android 11+ without manifest queries
-      bool launched = await launchUrl(
-        upiUri,
-        mode: LaunchMode.externalApplication,
+    if (Platform.isAndroid) {
+      final AndroidIntent intent = AndroidIntent(
+        action: 'action_view',
+        data: upiUrlStr,
       );
-      if (launched) {
-        return (true, true, intentUrlStr);
+      try {
+        await intent.launch();
+        return true;
+      } catch (e) {
+        // Fallback to url_launcher if intent fails
+        final Uri upiUri = Uri.parse(upiUrlStr);
+        return await launchUrl(upiUri, mode: LaunchMode.externalApplication);
       }
-    } catch (e) {
-      // Ignored
+    } else {
+      final Uri upiUri = Uri.parse(upiUrlStr);
+      try {
+        return await launchUrl(
+          upiUri,
+          mode: LaunchMode.externalNonBrowserApplication,
+        );
+      } catch (_) {
+        return false;
+      }
     }
-    return (true, false, intentUrlStr);
   }
 
   /// 🔥 NEW: Save handler
@@ -241,7 +249,10 @@ class TransactionController {
     ''', args);
   }
 
-  Future<List<Map<String, dynamic>>> searchTransactions(String query, {bool getActiveOnly = false}) async {
+  Future<List<Map<String, dynamic>>> searchTransactions(
+    String query, {
+    bool getActiveOnly = false,
+  }) async {
     final db = await DatabaseService.database;
     final String searchString = '%$query%';
 
@@ -256,10 +267,12 @@ class TransactionController {
       args.add(queryAmount);
     }
 
-    String whereClause = "(t.description LIKE ? OR fc.name LIKE ? OR tc.name LIKE ? $amountClause)";
-    
+    String whereClause =
+        "(t.description LIKE ? OR fc.name LIKE ? OR tc.name LIKE ? $amountClause)";
+
     if (getActiveOnly) {
-      whereClause += " AND t.isActive = 1 AND fc.isActive = 1 AND tc.isActive = 1 AND ft.isActive = 1 AND tt.isActive = 1";
+      whereClause +=
+          " AND t.isActive = 1 AND fc.isActive = 1 AND tc.isActive = 1 AND ft.isActive = 1 AND tt.isActive = 1";
     }
 
     return await db.rawQuery('''
@@ -329,14 +342,18 @@ class TransactionController {
     List<dynamic> args = [];
 
     if (allowedBehaviours != null && allowedBehaviours.isNotEmpty) {
-      final placeholders = List.generate(allowedBehaviours.length, (_) => '?').join(',');
+      final placeholders = List.generate(
+        allowedBehaviours.length,
+        (_) => '?',
+      ).join(',');
       behaviourCondition = "AND ty.behaviour IN ($placeholders)";
       args.addAll(allowedBehaviours.map((b) => b.name));
     }
 
     if (baseCategoryId == null) {
       // If no base category, suggest most recently used categories for this slot
-      final List<Map<String, dynamic>> results = await db.rawQuery('''
+      final List<Map<String, dynamic>> results = await db.rawQuery(
+        '''
         SELECT 
           c.*, 
           ty.name as behaviourName, ty.behaviour, ty.isMyAccount, ty.upi,
@@ -349,12 +366,15 @@ class TransactionController {
         GROUP BY t.$queryField
         ORDER BY last_used DESC, frequency DESC
         LIMIT ?
-      ''', [...args, limit]);
+      ''',
+        [...args, limit],
+      );
 
       return results.map((map) => CategoryModel.fromMap(map)).toList();
     }
 
-    final List<Map<String, dynamic>> results = await db.rawQuery('''
+    final List<Map<String, dynamic>> results = await db.rawQuery(
+      '''
       SELECT 
         c.*, 
         ty.name as behaviourName, ty.behaviour, ty.isMyAccount, ty.upi,
@@ -367,7 +387,9 @@ class TransactionController {
       GROUP BY t.$queryField
       ORDER BY last_used DESC, frequency DESC
       LIMIT ?
-    ''', [baseCategoryId, ...args, limit]);
+    ''',
+      [baseCategoryId, ...args, limit],
+    );
 
     return results.map((map) => CategoryModel.fromMap(map)).toList();
   }
