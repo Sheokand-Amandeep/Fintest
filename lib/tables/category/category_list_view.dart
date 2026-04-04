@@ -8,16 +8,22 @@ import '../../core/settings_controller.dart';
 
 class CategoryListView extends StatefulWidget {
   final List<CategoryModel> categories;
+  final Map<int, double>? balances;
   final SettingsController settingsController;
   final VoidCallback onRefresh;
+  final bool isPnlView;
+  final bool hideZeroBalance;
   final bool shrinkWrap;
   final ScrollPhysics? physics;
 
   const CategoryListView({
     super.key,
     required this.categories,
+    this.balances,
     required this.settingsController,
     required this.onRefresh,
+    this.isPnlView = false,
+    this.hideZeroBalance = false,
     this.shrinkWrap = false,
     this.physics,
   });
@@ -59,15 +65,22 @@ class _CategoryListViewState extends State<CategoryListView> {
   @override
   Widget build(BuildContext context) {
     return ListView.builder(
+      padding: EdgeInsets.zero,
       shrinkWrap: widget.shrinkWrap,
       physics: widget.physics,
       itemCount: widget.categories.length,
       itemBuilder: (context, index) {
         final category = widget.categories[index];
+        final balance = widget.balances?[category.id] ?? 0.0;
+        
+        if (widget.hideZeroBalance && balance.abs() < 0.005) {
+          return const SizedBox.shrink();
+        }
+
         return Dismissible(
           key: ValueKey(category.id),
           background: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+            margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 0.5),
             decoration: BoxDecoration(
               color: Colors.green.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(10),
@@ -77,7 +90,7 @@ class _CategoryListViewState extends State<CategoryListView> {
             child: const Icon(Icons.edit, color: Colors.green),
           ),
           secondaryBackground: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+            margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
             decoration: BoxDecoration(
               color: Colors.orange.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(10),
@@ -108,27 +121,22 @@ class _CategoryListViewState extends State<CategoryListView> {
             }
             return false;
           },
-          child: FutureBuilder<double>(
-            future: controller.getBalanceById(category.id!),
-            builder: (context, snapshot) {
-              return CategoryCard(
-                category: category,
-                balance: snapshot.data ?? 0.0,
-                onTap: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => CategoryDetail(
-                        category: category,
-                        settingsController: widget.settingsController,
-                      ),
-                    ),
-                  );
-                  widget.onRefresh();
-                },
-                onLongPress: () => showDeleteDialog(category),
+          child: CategoryCard(
+            category: category,
+            balance: balance,
+            onTap: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => CategoryDetail(
+                    category: category,
+                    settingsController: widget.settingsController,
+                  ),
+                ),
               );
+              widget.onRefresh();
             },
+            onLongPress: () => showDeleteDialog(category),
           ),
         );
       },

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme_controller.dart';
 import '../../core/settings_controller.dart';
 import '../../core/excel_service.dart';
-
+import '../../tables/type/type_list.dart';
 
 class MenuSidebar extends StatelessWidget {
   final ThemeController themeController;
@@ -17,7 +17,7 @@ class MenuSidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    
+
     return Drawer(
       width: MediaQuery.of(context).size.width * 0.8,
       child: Container(
@@ -50,20 +50,23 @@ class MenuSidebar extends StatelessWidget {
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.white30, width: 2),
                         ),
-                        child: const Icon(Icons.account_balance_wallet_rounded, 
-                          color: Colors.white, size: 40),
+                        child: const Icon(
+                          Icons.account_balance_wallet_rounded,
+                          color: Colors.white,
+                          size: 40,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       Text(
                         "Fintracker",
-                        style: TextStyle(fontFamily: 'Outfit', 
+                        style: TextStyle(
+                          fontFamily: 'Outfit',
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
                           color: Colors.white,
                           letterSpacing: 0.5,
                         ),
                       ),
-
                     ],
                   ),
                 ),
@@ -71,7 +74,7 @@ class MenuSidebar extends StatelessWidget {
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.symmetric(vertical: 4),
                 children: [
                   _buildHeader("Personalization"),
                   _buildMenuItem(
@@ -83,26 +86,45 @@ class MenuSidebar extends StatelessWidget {
                   ),
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 16),
-                    child: Divider(height: 32),
+                    child: Divider(height: 16),
                   ),
                   _buildHeader("Preferences"),
                   _buildSwitchItem(
                     icon: Icons.visibility_off_outlined,
                     title: "Hidden Items",
-                    subtitle: "Show inactive records, categories, and types",
+                    subtitle:
+                        "Show inactive records", // categories, and types",
                     value: settingsController.showHiddenItems,
-                    onChanged: (val) => settingsController.setShowHiddenItems(val),
+                    onChanged: (val) =>
+                        settingsController.setShowHiddenItems(val),
                   ),
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 16),
-                    child: Divider(height: 32),
+                    child: Divider(height: 16),
                   ),
                   _buildHeader("Data Management"),
                   _buildMenuItem(
                     context,
+                    icon: Icons.style_outlined,
+                    title: "Manage Types",
+                    // subtitle: "Add or edit account and category types",
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              TypeList(settingsController: settingsController),
+                        ),
+                      );
+                    },
+                  ),
+
+                  _buildMenuItem(
+                    context,
                     icon: Icons.upload_file_outlined,
                     title: "Export to Excel",
-                    subtitle: "Download database as .xlsx",
+                    // subtitle: "Download database as .xlsx",
                     onTap: () async {
                       final scaffoldMessenger = ScaffoldMessenger.of(context);
                       Navigator.pop(context);
@@ -110,11 +132,11 @@ class MenuSidebar extends StatelessWidget {
                         const SnackBar(content: Text('Exporting database...')),
                       );
                       try {
-                         await ExcelService.exportToExcel();
+                        await ExcelService.exportToExcel();
                       } catch (e) {
-                         scaffoldMessenger.showSnackBar(
-                           SnackBar(content: Text('Export failed: $e')),
-                         );
+                        scaffoldMessenger.showSnackBar(
+                          SnackBar(content: Text('Export failed: $e')),
+                        );
                       }
                     },
                   ),
@@ -122,16 +144,18 @@ class MenuSidebar extends StatelessWidget {
                     context,
                     icon: Icons.download_outlined,
                     title: "Import from Excel",
-                    subtitle: "Restore or update from .xlsx",
+                    // subtitle: "Restore or update from .xlsx",
                     onTap: () async {
                       final scaffoldMessenger = ScaffoldMessenger.of(context);
                       Navigator.pop(context);
                       try {
                         await ExcelService.importFromExcel();
                         scaffoldMessenger.showSnackBar(
-                          const SnackBar(content: Text('Import completed successfully.')),
+                          const SnackBar(
+                            content: Text('Import completed successfully.'),
+                          ),
                         );
-                      } catch(e) {
+                      } catch (e) {
                         scaffoldMessenger.showSnackBar(
                           SnackBar(content: Text('Import failed: $e')),
                         );
@@ -139,7 +163,6 @@ class MenuSidebar extends StatelessWidget {
                     },
                   ),
                 ],
-
               ),
             ),
             Container(
@@ -150,7 +173,8 @@ class MenuSidebar extends StatelessWidget {
                   const SizedBox(height: 16),
                   Text(
                     "Fintracker App",
-                    style: TextStyle(fontFamily: 'Outfit', 
+                    style: TextStyle(
+                      fontFamily: 'Outfit',
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: Colors.grey,
@@ -159,7 +183,8 @@ class MenuSidebar extends StatelessWidget {
 
                   Text(
                     "v1.0.0",
-                    style: TextStyle(fontFamily: 'Outfit', 
+                    style: TextStyle(
+                      fontFamily: 'Outfit',
                       fontSize: 12,
                       color: Colors.grey[400],
                     ),
@@ -175,10 +200,11 @@ class MenuSidebar extends StatelessWidget {
 
   Widget _buildHeader(String title) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
       child: Text(
         title.toUpperCase(),
-        style: TextStyle(fontFamily: 'Outfit', 
+        style: TextStyle(
+          fontFamily: 'Outfit',
           fontSize: 11,
           fontWeight: FontWeight.w800,
           color: Colors.grey[600],
@@ -188,14 +214,15 @@ class MenuSidebar extends StatelessWidget {
     );
   }
 
-  Widget _buildMenuItem(BuildContext context, {
+  Widget _buildMenuItem(
+    BuildContext context, {
     required IconData icon,
     required String title,
-    required String subtitle,
+    String? subtitle,
     required VoidCallback onTap,
   }) {
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 0),
       leading: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
@@ -206,12 +233,22 @@ class MenuSidebar extends StatelessWidget {
       ),
       title: Text(
         title,
-        style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold, fontSize: 16),
+        style: TextStyle(
+          fontFamily: 'Outfit',
+          fontWeight: FontWeight.bold,
+          fontSize: 14,
+        ),
       ),
-      subtitle: Text(
-        subtitle,
-        style: TextStyle(fontFamily: 'Outfit', fontSize: 13, color: Colors.grey),
-      ),
+      subtitle: subtitle != null
+          ? Text(
+              subtitle,
+              style: TextStyle(
+                fontFamily: 'Outfit',
+                fontSize: 13,
+                color: Colors.grey,
+              ),
+            )
+          : null,
       trailing: const Icon(Icons.chevron_right_rounded, size: 20),
       onTap: onTap,
     );
@@ -225,7 +262,7 @@ class MenuSidebar extends StatelessWidget {
     required ValueChanged<bool> onChanged,
   }) {
     return SwitchListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 0),
       secondary: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
@@ -236,11 +273,19 @@ class MenuSidebar extends StatelessWidget {
       ),
       title: Text(
         title,
-        style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold, fontSize: 16),
+        style: TextStyle(
+          fontFamily: 'Outfit',
+          fontWeight: FontWeight.bold,
+          fontSize: 16,
+        ),
       ),
       subtitle: Text(
         subtitle,
-        style: TextStyle(fontFamily: 'Outfit', fontSize: 13, color: Colors.grey),
+        style: TextStyle(
+          fontFamily: 'Outfit',
+          fontSize: 13,
+          color: Colors.grey,
+        ),
       ),
       value: value,
       onChanged: onChanged,
@@ -251,29 +296,65 @@ class MenuSidebar extends StatelessWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text("Select Theme", style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold)),
+        title: Text(
+          "Select Theme",
+          style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold),
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildThemeOption(context, "Light", Icons.light_mode_outlined, ThemeMode.light),
-            _buildThemeOption(context, "Dark", Icons.dark_mode_outlined, ThemeMode.dark),
-            _buildThemeOption(context, "System Default", Icons.settings_suggest_outlined, ThemeMode.system),
+            _buildThemeOption(
+              context,
+              "Light",
+              Icons.light_mode_outlined,
+              ThemeMode.light,
+            ),
+            _buildThemeOption(
+              context,
+              "Dark",
+              Icons.dark_mode_outlined,
+              ThemeMode.dark,
+            ),
+            _buildThemeOption(
+              context,
+              "System Default",
+              Icons.settings_suggest_outlined,
+              ThemeMode.system,
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildThemeOption(BuildContext context, String title, IconData icon, ThemeMode mode) {
+  Widget _buildThemeOption(
+    BuildContext context,
+    String title,
+    IconData icon,
+    ThemeMode mode,
+  ) {
     final isSelected = themeController.themeMode == mode;
     return ListTile(
-      leading: Icon(icon, color: isSelected ? Theme.of(context).primaryColor : Colors.grey),
-      title: Text(title, style: TextStyle(fontFamily: 'Outfit', 
-        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        color: isSelected ? Theme.of(context).primaryColor : null,
-      )),
-      trailing: isSelected ? Icon(Icons.check_circle, color: Theme.of(context).primaryColor, size: 20) : null,
+      leading: Icon(
+        icon,
+        color: isSelected ? Theme.of(context).primaryColor : Colors.grey,
+      ),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontFamily: 'Outfit',
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          color: isSelected ? Theme.of(context).primaryColor : null,
+        ),
+      ),
+      trailing: isSelected
+          ? Icon(
+              Icons.check_circle,
+              color: Theme.of(context).primaryColor,
+              size: 20,
+            )
+          : null,
       onTap: () {
         themeController.setTheme(mode);
         Navigator.pop(context);

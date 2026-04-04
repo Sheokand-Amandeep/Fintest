@@ -28,8 +28,7 @@ class CategoryModel {
       'id': id,
       'name': name,
       'typeId': typeId ?? type?.id,
-      'type':
-          type?.name, // Keeping for backward compatibility or simple debugging
+
       'description': description,
       'upiId': upiId,
       'isActive': isActive == true ? 1 : 0,

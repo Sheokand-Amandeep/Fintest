@@ -24,7 +24,7 @@ class TypeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       elevation: 0,
-      margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+      margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(color: Colors.grey.withValues(alpha: 0.1), width: 1),
@@ -34,7 +34,7 @@ class TypeCard extends StatelessWidget {
         onLongPress: onLongPress,
         borderRadius: BorderRadius.circular(10),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           child: Row(
             children: [
               Container(
@@ -152,7 +152,11 @@ class _TypeListState extends State<TypeList> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        title: const Text('Category Types', style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold)),
+      ),
       body: FutureBuilder<List<TypeModel>>(
+
         future: controller.getTypes(
           getActiveOnly: !widget.settingsController.showHiddenItems,
         ),
@@ -173,7 +177,7 @@ class _TypeListState extends State<TypeList> {
               return Dismissible(
                 key: ValueKey(type.id),
                 background: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+                  margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                   decoration: BoxDecoration(
                     color: Colors.green.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(10),
@@ -183,7 +187,7 @@ class _TypeListState extends State<TypeList> {
                   child: const Icon(Icons.edit, color: Colors.green),
                 ),
                 secondaryBackground: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+                  margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                   decoration: BoxDecoration(
                     color: Colors.orange.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(10),

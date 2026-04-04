@@ -160,7 +160,47 @@ class _HomeScreenState extends State<HomeScreen> {
               tooltip: "Filter by Date",
             ),
           ]
-        : [];
+        : activeTab == 'Balance'
+            ? [
+                ListenableBuilder(
+                  listenable: widget.settingsController,
+                  builder: (context, _) {
+                    final isToday = DateUtils.isSameDay(
+                      widget.settingsController.balanceDate,
+                      DateTime.now(),
+                    );
+                    return Row(
+                      children: [
+                        if (!isToday)
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 20),
+                            onPressed: () => widget.settingsController.setBalanceDate(DateTime.now()),
+                            tooltip: "Reset to Today",
+                          ),
+                        IconButton(
+                          icon: Icon(
+                            Icons.calendar_today,
+                            color: !isToday ? Theme.of(context).colorScheme.primary : null,
+                          ),
+                          onPressed: () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: widget.settingsController.balanceDate,
+                              firstDate: DateTime(2000),
+                              lastDate: DateTime(2100),
+                            );
+                            if (picked != null) {
+                              widget.settingsController.setBalanceDate(picked);
+                            }
+                          },
+                          tooltip: "Select Date",
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ]
+            : [];
 
     return Scaffold(
       key: _scaffoldKey,

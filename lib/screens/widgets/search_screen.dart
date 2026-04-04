@@ -157,19 +157,6 @@ class _SearchScreenState extends State<SearchScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: Text(
-            "Transactions (${_transactionResults.length})",
-            style: TextStyle(
-              fontFamily: 'Outfit',
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.1,
-              color: Colors.grey[600],
-            ),
-          ),
-        ),
         ..._transactionResults.map((tx) {
           final amount = (tx['amount'] as num).toDouble();
           final fromName = tx['fromCategoryName'] ?? 'N/A';

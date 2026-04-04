@@ -1,3 +1,6 @@
+import 'package:flutter/material.dart';
+import '../tables/type/type_model.dart';
+
 class CurrencyFormatter {
   static String format(double amount) {
     // Handle negative zero and rounding
@@ -39,6 +42,75 @@ class CurrencyFormatter {
         decimalPart = decimalPart.substring(0, 1);
       }
       return "$sign$formattedInteger.$decimalPart";
+    }
+  }
+}
+
+class AppColors {
+  // Brand colors
+  static const Color primary = Colors.blue;
+  static const Color total = Colors.blueAccent;
+
+  // Semantic colors
+  static const Color green = Color(0xFF2E7D32); // Material Green 800
+  static const Color red = Color(0xFFC62828);   // Material Red 800
+  static const Color grey = Color(0xFF616161);  // Material Grey 700
+
+  // Category specific
+  static const Color income = green;
+  static const Color expense = red;
+  static const Color transfer = grey;
+  static const Color myAccount = Colors.purple;
+}
+
+class AppStyles {
+  static List<BoxShadow> greenShadow = [
+    BoxShadow(
+      color: AppColors.green.withValues(alpha: 0.1),
+      blurRadius: 8,
+      offset: const Offset(0, 2),
+    )
+  ];
+  static List<BoxShadow> redShadow = [
+    BoxShadow(
+      color: AppColors.red.withValues(alpha: 0.1),
+      blurRadius: 8,
+      offset: const Offset(0, 2),
+    )
+  ];
+  static List<BoxShadow> greyShadow = [
+    BoxShadow(
+      color: AppColors.grey.withValues(alpha: 0.1),
+      blurRadius: 8,
+      offset: const Offset(0, 2),
+    )
+  ];
+
+  static IconData getTypeIcon(TypeBehaviour? behaviour, {bool isMyAccount = false}) {
+    if (behaviour == null) return Icons.help_outline;
+
+    switch (behaviour) {
+      case TypeBehaviour.creditor:
+        return Icons.add_circle_outline;
+      case TypeBehaviour.debtor:
+        return Icons.remove_circle_outline;
+      case TypeBehaviour.general:
+        return isMyAccount
+            ? Icons.account_balance_wallet_outlined
+            : Icons.person_outline;
+    }
+  }
+
+  static Color getTypeColor(TypeBehaviour? behaviour, {bool isMyAccount = false}) {
+    if (behaviour == null) return AppColors.grey;
+
+    switch (behaviour) {
+      case TypeBehaviour.creditor:
+        return AppColors.green;
+      case TypeBehaviour.debtor:
+        return AppColors.red;
+      case TypeBehaviour.general:
+        return AppColors.primary;
     }
   }
 }

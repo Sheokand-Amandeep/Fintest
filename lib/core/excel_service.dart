@@ -9,7 +9,6 @@ class ExcelService {
   static Future<void> exportToExcel() async {
     final db = await DatabaseService.database;
     var excel = Excel.createExcel();
-    excel.delete('Sheet1'); // Remove default sheet
 
     // Export Type table
     var typeSheet = excel['Type'];
@@ -20,7 +19,7 @@ class ExcelService {
       TextCellValue('behaviour'),
       TextCellValue('isMyAccount'),
       TextCellValue('upi'),
-      TextCellValue('isActive')
+      TextCellValue('isActive'),
     ]);
     for (var row in types) {
       typeSheet.appendRow([
@@ -41,11 +40,8 @@ class ExcelService {
       TextCellValue('name'),
       TextCellValue('typeId'),
       TextCellValue('type'),
-      TextCellValue('startvalue'),
       TextCellValue('description'),
       TextCellValue('upiId'),
-      TextCellValue('defaultToCategoryId'),
-      TextCellValue('defaultFromCategoryId'),
       TextCellValue('isActive'),
       TextCellValue('createdAt'),
       TextCellValue('updatedAt'),
@@ -56,11 +52,8 @@ class ExcelService {
         TextCellValue(row['name']?.toString() ?? ''),
         TextCellValue(row['typeId']?.toString() ?? ''),
         TextCellValue(row['type']?.toString() ?? ''),
-        TextCellValue(row['startvalue']?.toString() ?? ''),
         TextCellValue(row['description']?.toString() ?? ''),
         TextCellValue(row['upiId']?.toString() ?? ''),
-        TextCellValue(row['defaultToCategoryId']?.toString() ?? ''),
-        TextCellValue(row['defaultFromCategoryId']?.toString() ?? ''),
         TextCellValue(row['isActive']?.toString() ?? ''),
         TextCellValue(row['createdAt']?.toString() ?? ''),
         TextCellValue(row['updatedAt']?.toString() ?? ''),
@@ -97,6 +90,7 @@ class ExcelService {
       ]);
     }
 
+    excel.delete('Sheet1'); // Remove default sheet now that others exist
     var fileBytes = excel.save();
     if (fileBytes != null) {
       final directory = await getTemporaryDirectory();
@@ -142,9 +136,18 @@ class ExcelService {
               'isActive': int.tryParse(isActive) ?? 1,
             };
 
-            var existing = await txn.query('type', where: 'id = ?', whereArgs: [data['id']]);
+            var existing = await txn.query(
+              'type',
+              where: 'id = ?',
+              whereArgs: [data['id']],
+            );
             if (existing.isNotEmpty) {
-              await txn.update('type', data, where: 'id = ?', whereArgs: [data['id']]);
+              await txn.update(
+                'type',
+                data,
+                where: 'id = ?',
+                whereArgs: [data['id']],
+              );
             } else {
               await txn.insert('type', data);
             }
@@ -161,11 +164,8 @@ class ExcelService {
             var name = _parseCell(row[1]);
             var typeId = _parseCell(row[2]);
             var type = _parseCell(row[3]);
-            var startvalue = _parseCell(row[4]);
             var description = _parseCell(row[5]);
             var upiId = _parseCell(row[6]);
-            var defaultToCategoryId = _parseCell(row[7]);
-            var defaultFromCategoryId = _parseCell(row[8]);
             var isActive = _parseCell(row[9]);
             var createdAt = _parseCell(row[10]);
             var updatedAt = _parseCell(row[11]);
@@ -175,19 +175,25 @@ class ExcelService {
               'name': name == '' ? null : name,
               'typeId': int.tryParse(typeId),
               'type': type == '' ? null : type,
-              'startvalue': double.tryParse(startvalue) ?? 0.0,
               'description': description == '' ? null : description,
               'upiId': upiId == '' ? null : upiId,
-              'defaultToCategoryId': int.tryParse(defaultToCategoryId),
-              'defaultFromCategoryId': int.tryParse(defaultFromCategoryId),
               'isActive': int.tryParse(isActive) ?? 1,
               'createdAt': createdAt == '' ? null : createdAt,
               'updatedAt': updatedAt == '' ? null : updatedAt,
             };
 
-            var existing = await txn.query('category', where: 'id = ?', whereArgs: [data['id']]);
+            var existing = await txn.query(
+              'category',
+              where: 'id = ?',
+              whereArgs: [data['id']],
+            );
             if (existing.isNotEmpty) {
-              await txn.update('category', data, where: 'id = ?', whereArgs: [data['id']]);
+              await txn.update(
+                'category',
+                data,
+                where: 'id = ?',
+                whereArgs: [data['id']],
+              );
             } else {
               await txn.insert('category', data);
             }
@@ -224,9 +230,18 @@ class ExcelService {
               'updatedAt': updatedAt == '' ? null : updatedAt,
             };
 
-            var existing = await txn.query('transactions', where: 'id = ?', whereArgs: [data['id']]);
+            var existing = await txn.query(
+              'transactions',
+              where: 'id = ?',
+              whereArgs: [data['id']],
+            );
             if (existing.isNotEmpty) {
-              await txn.update('transactions', data, where: 'id = ?', whereArgs: [data['id']]);
+              await txn.update(
+                'transactions',
+                data,
+                where: 'id = ?',
+                whereArgs: [data['id']],
+              );
             } else {
               await txn.insert('transactions', data);
             }

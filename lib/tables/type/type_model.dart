@@ -39,7 +39,8 @@ class TypeModel {
             )
           : null,
       isMyAccount: map['isMyAccount'] == 1,
-      upi: map['upi'] == 1 || map['showQR'] == 1 || map['showUPI'] == 1,
+      upi: map['upi'] == 1,
+
       isActive: map['isActive'] != 0,
     );
   }

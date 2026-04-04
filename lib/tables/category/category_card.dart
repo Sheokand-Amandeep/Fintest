@@ -17,95 +17,91 @@ class CategoryCard extends StatelessWidget {
     required this.onLongPress,
   });
 
-  Color _getCategoryColor(TypeModel? type) {
-    if (type == null) return Colors.grey.withValues(alpha: 0.1);
-
-    switch (type.behaviour) {
-      case TypeBehaviour.creditor:
-        return Colors.green.withValues(alpha: 0.1);
-      case TypeBehaviour.debtor:
-        return Colors.red.withValues(alpha: 0.1);
-      case TypeBehaviour.general:
-        return type.isMyAccount == true
-            ? Colors.purple.withValues(alpha: 0.1)
-            : Colors.blue.withValues(alpha: 0.1);
-      default:
-        return Colors.grey.withValues(alpha: 0.1);
-    }
-  }
-
-  IconData _getCategoryIcon(TypeModel? type) {
-    if (type == null) return Icons.help_outline;
-
-    switch (type.behaviour) {
-      case TypeBehaviour.creditor:
-        return Icons.add_circle_outline;
-      case TypeBehaviour.debtor:
-        return Icons.remove_circle_outline;
-      case TypeBehaviour.general:
-        return type.isMyAccount == true
-            ? Icons.account_balance_wallet_outlined
-            : Icons.person_outline;
-      default:
-        return Icons.help_outline;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final type = category.type;
-    final color = _getCategoryColor(type);
-    final icon = _getCategoryIcon(type);
+    Color color = AppStyles.getTypeColor(
+      category.type?.behaviour, 
+      isMyAccount: category.type?.isMyAccount == true
+    );
+    
+    // For Balance view (general behavior), use green for positive and red for negative
+    if (category.type?.behaviour == TypeBehaviour.general) {
+      color = balance >= 0 ? AppColors.green : AppColors.red;
+    }
+    
+    final shadows = color == AppColors.green 
+        ? AppStyles.greenShadow 
+        : color == AppColors.red 
+            ? AppStyles.redShadow 
+            : AppStyles.greyShadow;
 
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: Colors.grey.withValues(alpha: 0.1), width: 1),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        onLongPress: onLongPress,
-        borderRadius: BorderRadius.circular(10),
-        child: Padding(
-          padding: const EdgeInsets.all(5),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(10),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0.25),
+      child: Hero(
+        tag: 'category_row_${category.id}',
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            decoration: BoxDecoration(
+              boxShadow: shadows,
+            ),
+            child: Card(
+              elevation: 0,
+              margin: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(
+                  color: Colors.grey.withValues(alpha: 0.05),
+                  width: 1,
                 ),
-                child: Icon(icon, color: Theme.of(context).primaryColor),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      category.name ?? "",
-                      style: const TextStyle(
-                        fontFamily: 'Outfit',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+              child: InkWell(
+                onTap: onTap,
+                onLongPress: onLongPress,
+                borderRadius: BorderRadius.circular(16),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          category.name ?? "",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Outfit',
+                            fontSize: 15, // Prominent Font Size
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.1,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            "₹${CurrencyFormatter.format(balance)}",
+                            style: TextStyle(
+                              fontFamily: 'Outfit',
+                              fontSize: 15, // Prominent Font Size
+                              fontWeight: FontWeight.w900,
+                              color: color,
+                            ),
+                          ),
+                          if (category.isActive == false)
+                            const Icon(
+                              Icons.visibility_off_outlined,
+                              color: Colors.orange,
+                              size: 14,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              Text(
-                "₹${CurrencyFormatter.format(balance)}",
-                style: TextStyle(
-                  fontFamily: 'Outfit',
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: balance >= -0.005 ? Colors.green : Colors.red,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

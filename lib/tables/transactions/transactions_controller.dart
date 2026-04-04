@@ -163,6 +163,37 @@ class TransactionController {
     );
   }
 
+  Future<List<DateTime>> getActiveTransactionMonths() async {
+    final db = await DatabaseService.database;
+    final results = await db.rawQuery('''
+      SELECT DISTINCT substr(date, 1, 7) as year_month
+      FROM transactions
+      WHERE isActive = 1
+      ORDER BY year_month DESC
+    ''');
+
+    List<DateTime> months = [];
+    for (var row in results) {
+      final String? ym = row['year_month'] as String?;
+      if (ym != null && ym.length == 7) {
+        final parts = ym.split('-');
+        if (parts.length == 2) {
+          final year = int.tryParse(parts[0]);
+          final month = int.tryParse(parts[1]);
+          if (year != null && month != null) {
+            months.add(DateTime(year, month));
+          }
+        }
+      }
+    }
+    
+    if (months.isEmpty) {
+      months.add(DateTime(DateTime.now().year, DateTime.now().month));
+    }
+    
+    return months;
+  }
+
   Future<List<Map<String, dynamic>>> getTransactions({
     bool getActiveOnly = false,
     dynamic category,

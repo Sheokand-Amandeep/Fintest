@@ -26,8 +26,8 @@ class _CategoryTransactionsState extends State<CategoryTransactions> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          "${widget.category.name} - Transactions",
-          style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold),
+          widget.category.name ?? '',
+          style: const TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold),
         ),
       ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
@@ -45,6 +45,7 @@ class _CategoryTransactionsState extends State<CategoryTransactions> {
           return TransactionListView(
             transactions: transactions,
             settingsController: widget.settingsController,
+            focusCategoryId: widget.category.id,
             onRefresh: () => setState(() {}),
           );
         },

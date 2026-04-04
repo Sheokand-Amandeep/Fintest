@@ -31,15 +31,47 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
           tooltip: "Menu",
         ),
       ),
-      title: Text(
-        activeTab,
-        style: TextStyle(
-          fontFamily: 'Outfit',
-          fontSize: 20,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.5,
-          color: Theme.of(context).colorScheme.primary,
-        ),
+      title: AnimatedBuilder(
+        animation: settingsController,
+        builder: (context, _) {
+          String displayTab = activeTab;
+
+          if (activeTab == 'PNL') {
+            final now = DateTime.now();
+            final pnlMonth = settingsController.pnlMonth;
+            
+            final bool isCurrentMonth = pnlMonth.month == now.month && pnlMonth.year == now.year;
+            
+            if (!isCurrentMonth) {
+              final monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+              final monthStr = monthNames[pnlMonth.month - 1];
+              
+              if (pnlMonth.year != now.year) {
+                displayTab += " ($monthStr ${pnlMonth.year.toString().substring(2)})";
+              } else {
+                displayTab += " ($monthStr)";
+              }
+            }
+          } else if (activeTab == 'Balance') {
+            final now = DateTime.now();
+            final balanceDate = settingsController.balanceDate;
+            if (!DateUtils.isSameDay(balanceDate, now)) {
+              final monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+              displayTab = "${balanceDate.day} ${monthNames[balanceDate.month - 1]}";
+            }
+          }
+
+          return Text(
+            displayTab,
+            style: TextStyle(
+              fontFamily: 'Outfit',
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          );
+        },
       ),
       actions: [
         ...extraActions,

@@ -61,7 +61,7 @@ class TransactionDetailDialog extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  "Transaction Details",
+                  "Details",
                   style: TextStyle(
                     fontFamily: 'Outfit',
                     fontSize: 18,

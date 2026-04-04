@@ -13,6 +13,7 @@ class TransactionListView extends StatefulWidget {
   final String? title;
   final int? maxItems;
   final bool isSliver;
+  final int? focusCategoryId;
 
   const TransactionListView({
     super.key,
@@ -22,6 +23,7 @@ class TransactionListView extends StatefulWidget {
     this.title,
     this.maxItems,
     this.isSliver = false,
+    this.focusCategoryId,
   });
 
   @override
@@ -31,8 +33,39 @@ class TransactionListView extends StatefulWidget {
 class _TransactionListViewState extends State<TransactionListView> {
   final TransactionController controller = TransactionController();
 
-  Future<void> _deactivateTransaction(TransactionModel transaction) async {
-    transaction.isActive = false;
+  Map<String, List<Map<String, dynamic>>> _groupedTransactions = {};
+  Map<String, double> _netChanges = {};
+  List<String> _groupKeys = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _processTransactions();
+  }
+
+  @override
+  void didUpdateWidget(TransactionListView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.transactions != widget.transactions) {
+      _processTransactions();
+    }
+  }
+
+  void _processTransactions() {
+    final transactions = widget.maxItems != null
+        ? widget.transactions.take(widget.maxItems!).toList()
+        : widget.transactions;
+
+    _groupedTransactions = _groupTransactions(transactions);
+    _groupKeys = _groupedTransactions.keys.toList();
+    _netChanges = {
+      for (var key in _groupKeys)
+        key: _calculateNetChange(_groupedTransactions[key]!),
+    };
+  }
+
+  Future<void> _toggleTransactionActive(TransactionModel transaction) async {
+    transaction.isActive = !(transaction.isActive ?? true);
     await controller.updateTransaction(transaction);
     widget.onRefresh();
   }
@@ -83,36 +116,36 @@ class _TransactionListViewState extends State<TransactionListView> {
 
   String _getMonthYearKey(DateTime date) {
     final months = [
-      "January",
-      "February",
-      "March",
-      "April",
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
       "May",
-      "June",
-      "July",
-      "August",
-      "September",
-      "October",
-      "November",
-      "December",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
     ];
-    return "${months[date.month - 1]} ${date.year}";
+    return "${months[date.month - 1]} ${date.year.toString().substring(2)}";
   }
 
   double _calculateNetChange(List<Map<String, dynamic>> txns) {
     double net = 0.0;
     for (var tx in txns) {
       final amount = (tx['amount'] as num).toDouble();
-      final fromBehaviour = tx['fromCategoryBehaviour'];
-      final fromIsMyAccount = tx['fromCategoryIsMyAccount'] == 1;
-      final toBehaviour = tx['toCategoryBehaviour'];
-      final toIsMyAccount = tx['toCategoryIsMyAccount'] == 1;
 
-      if (toBehaviour?.toString().toLowerCase() == 'general' && toIsMyAccount) {
-        net += amount;
-      }
-      if (fromBehaviour?.toString().toLowerCase() == 'general' && fromIsMyAccount) {
-        net -= amount;
+      if (widget.focusCategoryId != null) {
+        if (tx['toCategoryId'] == widget.focusCategoryId) net += amount;
+        if (tx['fromCategoryId'] == widget.focusCategoryId) net -= amount;
+      } else {
+        final fromIsMyAccount = tx['fromCategoryIsMyAccount'] == 1;
+        final toIsMyAccount = tx['toCategoryIsMyAccount'] == 1;
+
+        if (toIsMyAccount) net += amount;
+        if (fromIsMyAccount) net -= amount;
       }
     }
     return net;
@@ -120,11 +153,7 @@ class _TransactionListViewState extends State<TransactionListView> {
 
   @override
   Widget build(BuildContext context) {
-    final transactions = widget.maxItems != null
-        ? widget.transactions.take(widget.maxItems!).toList()
-        : widget.transactions;
-
-    if (transactions.isEmpty) {
+    if (widget.transactions.isEmpty) {
       final emptyWidget = Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -147,17 +176,24 @@ class _TransactionListViewState extends State<TransactionListView> {
           : emptyWidget;
     }
 
-    final groupedMap = _groupTransactions(transactions);
-    final groupKeys = groupedMap.keys.toList();
+    final groupKeys = _groupKeys;
 
     List<Widget> sliverChildren = [];
     for (var key in groupKeys) {
-      final groupTransactions = groupedMap[key]!;
-      final netChange = _calculateNetChange(groupTransactions);
+      final groupTransactions = _groupedTransactions[key]!;
+      final netChange = _netChanges[key] ?? 0.0;
 
       sliverChildren.add(
-        Padding(
-          padding: const EdgeInsets.fromLTRB(1, 5, 1, 1),
+        Container(
+          margin: const EdgeInsets.only(top: 8, bottom: 2, left: 1, right: 1),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: AppColors.grey.withValues(alpha: 0.05),
+            borderRadius: BorderRadius.circular(10),
+            border: const Border(
+              left: BorderSide(color: AppColors.primary, width: 3),
+            ),
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -166,18 +202,18 @@ class _TransactionListViewState extends State<TransactionListView> {
                 style: TextStyle(
                   fontFamily: 'Outfit',
                   fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.grey[600],
-                  letterSpacing: 1.2,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.grey[700],
+                  letterSpacing: 1.5,
                 ),
               ),
               Text(
-                "${netChange >= 0 ? '+' : ''}₹${CurrencyFormatter.format(netChange)}",
+                "NET: ${netChange >= 0 ? '+' : ''}₹${CurrencyFormatter.format(netChange)}",
                 style: TextStyle(
                   fontFamily: 'Outfit',
                   fontSize: 13,
                   fontWeight: FontWeight.w900,
-                  color: netChange >= 0 ? Colors.green : Colors.red,
+                  color: netChange >= 0 ? AppColors.green : AppColors.red,
                 ),
               ),
             ],
@@ -190,9 +226,10 @@ class _TransactionListViewState extends State<TransactionListView> {
           TransactionListItem(
             tx: tx,
             settingsController: widget.settingsController,
+            focusCategoryId: widget.focusCategoryId,
             onRefresh: widget.onRefresh,
             onDelete: (id) => _showDeleteDialog(id),
-            onDeactivate: (transaction) => _deactivateTransaction(transaction),
+            onToggleActive: (transaction) => _toggleTransactionActive(transaction),
           ),
         );
       }
@@ -209,30 +246,34 @@ class _TransactionListViewState extends State<TransactionListView> {
 class TransactionListItem extends StatelessWidget {
   final Map<String, dynamic> tx;
   final SettingsController settingsController;
+  final int? focusCategoryId;
   final VoidCallback onRefresh;
   final Function(int) onDelete;
-  final Function(TransactionModel) onDeactivate;
+  final Function(TransactionModel) onToggleActive;
 
   const TransactionListItem({
     super.key,
     required this.tx,
     required this.settingsController,
+    this.focusCategoryId,
     required this.onRefresh,
     required this.onDelete,
-    required this.onDeactivate,
+    required this.onToggleActive,
   });
 
   Color _getTransactionColor(Map<String, dynamic> tx) {
-    final fromBehaviour = tx['fromCategoryBehaviour'];
-    final fromIsMyAccount = tx['fromCategoryIsMyAccount'] == 1;
-    final toBehaviour = tx['toCategoryBehaviour'];
-    final toIsMyAccount = tx['toCategoryIsMyAccount'] == 1;
+    if (focusCategoryId != null) {
+      if (tx['toCategoryId'] == focusCategoryId) return AppColors.green;
+      if (tx['fromCategoryId'] == focusCategoryId) return AppColors.red;
+      return AppColors.grey;
+    } else {
+      final fromIsMyAccount = tx['fromCategoryIsMyAccount'] == 1;
+      final toIsMyAccount = tx['toCategoryIsMyAccount'] == 1;
 
-    if (toBehaviour == 'Debtor') return Colors.red;
-    if (fromBehaviour == 'Creditor') return Colors.green;
-    if (fromBehaviour == 'General' && fromIsMyAccount && toBehaviour == 'General' && !toIsMyAccount) return Colors.red;
-    if (fromBehaviour == 'General' && !fromIsMyAccount && toBehaviour == 'General' && toIsMyAccount) return Colors.green;
-    return Colors.grey;
+      if (fromIsMyAccount && !toIsMyAccount) return AppColors.red;
+      if (!fromIsMyAccount && toIsMyAccount) return AppColors.green;
+      return AppColors.grey;
+    }
   }
 
   @override
@@ -244,24 +285,27 @@ class TransactionListItem extends StatelessWidget {
     return Dismissible(
       key: ValueKey(tx['id']),
       background: Container(
-        margin: const EdgeInsets.only(left: 5, right: 15),
+        margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
         decoration: BoxDecoration(
-          color: Colors.green.withValues(alpha: 0.2),
+          color: AppColors.green.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(10),
         ),
         alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.only(left: 5, right: 15),
-        child: const Icon(Icons.edit, color: Colors.green),
+        padding: const EdgeInsets.only(left: 15),
+        child: const Icon(Icons.edit, color: AppColors.green),
       ),
       secondaryBackground: Container(
         decoration: BoxDecoration(
-          color: Colors.orange.withValues(alpha: 0.2),
+          color: Colors.orange.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(10),
         ),
         alignment: Alignment.centerRight,
-        margin: const EdgeInsets.only(left: 5),
-        padding: const EdgeInsets.only(right: 5),
-        child: const Icon(Icons.block, color: Colors.orange),
+        margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+        padding: const EdgeInsets.only(right: 15),
+        child: Icon(
+          transactionModel.isActive == false ? Icons.visibility : Icons.block,
+          color: Colors.orange,
+        ),
       ),
       confirmDismiss: (direction) async {
         if (direction == DismissDirection.startToEnd) {
@@ -272,76 +316,120 @@ class TransactionListItem extends StatelessWidget {
           if (result == true) onRefresh();
           return false;
         } else {
-          await onDeactivate(transactionModel);
+          await onToggleActive(transactionModel);
           return true;
         }
       },
-      child: Card(
-        child: InkWell(
-          onTap: () async {
-            await showDialog(
-              context: context,
-              builder: (context) => TransactionDetailDialog(
-                tx: tx,
-                settingsController: settingsController,
-                onRefresh: onRefresh,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0.25),
+        child: Container(
+          decoration: BoxDecoration(
+            boxShadow: color == AppColors.green 
+                ? AppStyles.greenShadow 
+                : color == AppColors.red 
+                    ? AppStyles.redShadow 
+                    : AppStyles.greyShadow,
+          ),
+          child: Card(
+            elevation: 0,
+            margin: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(
+                color: Colors.grey.withValues(alpha: 0.1),
+                width: 1,
               ),
-            );
-          },
-          onLongPress: () => onDelete(tx['id']),
-          borderRadius: BorderRadius.circular(20),
-          child: Padding(
-            padding: const EdgeInsets.all(5),
-            child: Row(
-              children: [
-                Container(
-                  width: 24,
-                  height: 24,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
+            ),
+            child: InkWell(
+              onTap: () async {
+                await showDialog(
+                  context: context,
+                  builder: (context) => TransactionDetailDialog(
+                    tx: tx,
+                    settingsController: settingsController,
+                    onRefresh: onRefresh,
                   ),
-                  child: Text(
-                    date.day.toString(),
-                    style: TextStyle(
-                      fontFamily: 'Outfit',
-                      fontWeight: FontWeight.w800,
-                      color: color,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 2),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "${tx['fromCategoryName'] ?? 'N/A'} → ${tx['toCategoryName'] ?? 'N/A'}",
+                );
+              },
+              onLongPress: () => onDelete(tx['id']),
+              borderRadius: BorderRadius.circular(20),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        date.day.toString(),
                         style: TextStyle(
                           fontFamily: 'Outfit',
-                          fontSize: 14,
-                          color: Colors.grey,
+                          fontWeight: FontWeight.w900,
+                          color: color,
+                          fontSize: 12,
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      "₹${CurrencyFormatter.format((tx['amount'] as num).toDouble())}",
-                      style: TextStyle(
-                        fontFamily: 'Outfit',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                        color: color,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "${tx['fromCategoryName'] ?? 'N/A'} → ${tx['toCategoryName'] ?? 'N/A'}",
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'Outfit',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.grey[800],
+                            ),
+                          ),
+                          if (tx['description'] != null &&
+                              tx['description'].toString().isNotEmpty)
+                            Text(
+                              tx['description'],
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Outfit',
+                                fontSize: 10,
+                                color: Colors.grey[500],
+                              ),
+                            ),
+                        ],
                       ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          "₹${CurrencyFormatter.format((tx['amount'] as num).toDouble())}",
+                          style: TextStyle(
+                            fontFamily: 'Outfit',
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
+                            color: color,
+                          ),
+                        ),
+                        if (transactionModel.isActive == false)
+                          const Icon(
+                            Icons.visibility_off_outlined,
+                            color: Colors.orange,
+                            size: 14,
+                          ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

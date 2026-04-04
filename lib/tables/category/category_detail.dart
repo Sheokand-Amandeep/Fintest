@@ -232,9 +232,9 @@ class _CategoryDetailState extends State<CategoryDetail> {
                                   color: Colors.grey[200],
                                 ),
                                 FutureBuilder<double>(
-                                  future: CategoryController().getBalanceById(
-                                    widget.category.id!,
-                                  ),
+                                  future: (widget.category.type?.behaviour == TypeBehaviour.debtor || widget.category.type?.behaviour == TypeBehaviour.creditor)
+                                      ? CategoryController().getBalanceByMonth(widget.category.id!, widget.settingsController.pnlMonth)
+                                      : CategoryController().getBalanceById(widget.category.id!),
                                   builder: (context, snapshot) {
                                     final displayBalance = snapshot.data ?? 0.0;
                                     return _buildQuickStat(
@@ -266,14 +266,6 @@ class _CategoryDetailState extends State<CategoryDetail> {
                                   fontFamily: 'Outfit',
                                   fontSize: 20,
                                   fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                "Last 5 transactions",
-                                style: TextStyle(
-                                  fontFamily: 'Outfit',
-                                  fontSize: 13,
-                                  color: Colors.grey,
                                 ),
                               ),
                             ],
@@ -392,6 +384,7 @@ class _CategoryDetailState extends State<CategoryDetail> {
               return TransactionListView(
                 transactions: transactions,
                 settingsController: widget.settingsController,
+                focusCategoryId: widget.category.id,
                 onRefresh: () => setState(() {}),
                 maxItems: 5,
                 isSliver: true,

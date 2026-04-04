@@ -8,6 +8,7 @@ import '../category/category_form.dart';
 import '../../core/widgets/searchable_selector.dart';
 import '../../screens/upi_scanner_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/utils.dart';
 
 class TransactionForm extends StatefulWidget {
   final TransactionModel? transaction;
@@ -58,6 +59,9 @@ class _TransactionFormState extends State<TransactionForm> {
   final FocusNode fromFocus = FocusNode();
   final FocusNode toFocus = FocusNode();
   final FocusNode descFocus = FocusNode();
+  
+  double? _currentFromBalance;
+  double? _currentToBalance;
 
   List<CategoryModel> toCategories = [];
   List<CategoryModel> fromCategories = [];
@@ -74,10 +78,26 @@ class _TransactionFormState extends State<TransactionForm> {
   bool get isFormValid {
     final amountText = amountController.text.replaceAll(',', '');
     final amount = double.tryParse(amountText) ?? 0.0;
-    return amount > 0.005 &&
+    
+    bool isValid = amount > 0.005 &&
         selectedFromCategoryId != null &&
         selectedToCategoryId != null &&
         selectedFromCategoryId != selectedToCategoryId;
+
+    if (isValid) {
+      CategoryModel? fromCat;
+      try {
+        fromCat = fromCategories.firstWhere((c) => c.id == selectedFromCategoryId);
+      } catch (_) {}
+      
+      if (fromCat?.type?.isMyAccount == true && _currentFromBalance != null) {
+        if (amount > _currentFromBalance! + 0.005) {
+          isValid = false;
+        }
+      }
+    }
+    
+    return isValid;
   }
 
   @override
@@ -88,7 +108,58 @@ class _TransactionFormState extends State<TransactionForm> {
   }
 
   void _onAmountChanged() {
+    _updateBalances();
     setState(() {});
+  }
+
+  Future<void> _updateBalances() async {
+    // 1. Fetch From Balance
+    if (selectedFromCategoryId == null) {
+      if (mounted) setState(() => _currentFromBalance = null);
+    } else {
+      try {
+        double bal = await categoryController.getBalanceByDate(
+          selectedFromCategoryId!,
+          selectedDate,
+        );
+
+        if (isEditing) {
+          final t = widget.transaction!;
+          if (t.fromCategoryId == selectedFromCategoryId &&
+              (t.date!.isBefore(selectedDate) ||
+                  DateUtils.isSameDay(t.date!, selectedDate))) {
+            bal += t.amount!;
+          }
+        }
+        if (mounted) setState(() => _currentFromBalance = bal);
+      } catch (_) {
+        if (mounted) setState(() => _currentFromBalance = null);
+      }
+    }
+
+    // 2. Fetch To Balance
+    if (selectedToCategoryId == null) {
+      if (mounted) setState(() => _currentToBalance = null);
+    } else {
+      try {
+        double bal = await categoryController.getBalanceByDate(
+          selectedToCategoryId!,
+          selectedDate,
+        );
+
+        if (isEditing) {
+          final t = widget.transaction!;
+          if (t.toCategoryId == selectedToCategoryId &&
+              (t.date!.isBefore(selectedDate) ||
+                  DateUtils.isSameDay(t.date!, selectedDate))) {
+            bal -= t.amount!;
+          }
+        }
+        if (mounted) setState(() => _currentToBalance = bal);
+      } catch (_) {
+        if (mounted) setState(() => _currentToBalance = null);
+      }
+    }
   }
 
   void _initializeData() {
@@ -108,6 +179,7 @@ class _TransactionFormState extends State<TransactionForm> {
       selectedFromCategoryId = t.fromCategoryId;
       selectedToCategoryId = t.toCategoryId;
       isActive = t.isActive ?? true;
+      _updateBalances();
     }
   }
 
@@ -150,6 +222,7 @@ class _TransactionFormState extends State<TransactionForm> {
     );
     if (picked != null && picked != selectedDate) {
       setState(() => selectedDate = picked);
+      _updateBalances();
       _jumpToNextEmptyField();
     }
   }
@@ -173,7 +246,31 @@ class _TransactionFormState extends State<TransactionForm> {
     final suggestionIds = suggestions.map((c) => c.id).toSet();
 
     final categories = isTo ? toCategories : fromCategories;
-    final available = categories.where((c) => c.id != otherSelectedId).toList();
+    List<CategoryModel> available = categories.where((c) => c.id != otherSelectedId).toList();
+
+    final amountText = amountController.text.replaceAll(',', '');
+    final amount = double.tryParse(amountText) ?? 0.0;
+
+    if (!isTo && amount > 0.005) {
+      if (!mounted) return;
+      // Show a temporary loading indicator if needed, but for now we'll just await
+      List<CategoryModel> filtered = [];
+      for (var cat in available) {
+        if (cat.type?.isMyAccount == true) {
+          double bal = await categoryController.getBalanceByDate(cat.id!, selectedDate);
+          if (isEditing && widget.transaction!.fromCategoryId == cat.id && 
+              (widget.transaction!.date!.isBefore(selectedDate) || DateUtils.isSameDay(widget.transaction!.date!, selectedDate))) {
+            bal += widget.transaction!.amount!;
+          }
+          if (bal >= amount - 0.005) {
+            filtered.add(cat);
+          }
+        } else {
+          filtered.add(cat);
+        }
+      }
+      available = filtered;
+    }
 
     // Reorder: Suggestions first, then others alphabetically
     final List<CategoryModel> sorted = [];
@@ -235,6 +332,7 @@ class _TransactionFormState extends State<TransactionForm> {
             selectedFromCategoryId = cat.id;
           }
         });
+        _updateBalances();
         _jumpToNextEmptyField();
       },
       addNewLabel: "Add New Category",
@@ -615,7 +713,11 @@ class _TransactionFormState extends State<TransactionForm> {
               child: Row(
                 children: [
                   Expanded(
-                    child: _buildCategoryItem(context, isTo: !isFromOnLeft),
+                    child: _buildCategoryItem(
+                      context,
+                      isTo: !isFromOnLeft,
+                      currentBalance: isFromOnLeft ? _currentFromBalance : _currentToBalance,
+                    ),
                   ),
                   GestureDetector(
                     onTap: () {
@@ -647,6 +749,7 @@ class _TransactionFormState extends State<TransactionForm> {
                           selectedFromCategoryId = selectedToCategoryId;
                           selectedToCategoryId = temp;
                         });
+                        _updateBalances();
                       } else {
                         _swapFields();
                       }
@@ -669,7 +772,11 @@ class _TransactionFormState extends State<TransactionForm> {
                     ),
                   ),
                   Expanded(
-                    child: _buildCategoryItem(context, isTo: isFromOnLeft),
+                    child: _buildCategoryItem(
+                      context,
+                      isTo: isFromOnLeft,
+                      currentBalance: isFromOnLeft ? _currentToBalance : _currentFromBalance,
+                    ),
                   ),
                 ],
               ),
@@ -849,13 +956,27 @@ class _TransactionFormState extends State<TransactionForm> {
     );
   }
 
-  Widget _buildCategoryItem(BuildContext context, {required bool isTo}) {
+  Widget _buildCategoryItem(
+    BuildContext context, {
+    required bool isTo,
+    double? currentBalance,
+  }) {
     final colorScheme = Theme.of(context).colorScheme;
     final selectedId = isTo ? selectedToCategoryId : selectedFromCategoryId;
     final categories = isTo ? toCategories : fromCategories;
     final cat = categories.any((c) => c.id == selectedId)
         ? categories.firstWhere((c) => c.id == selectedId)
         : null;
+
+    final amountText = amountController.text.replaceAll(',', '');
+    final amount = double.tryParse(amountText) ?? 0.0;
+
+    bool shouldShowRed = false;
+    if (!isTo && cat?.type?.isMyAccount == true && currentBalance != null) {
+      if (amount > currentBalance + 0.005) {
+        shouldShowRed = true;
+      }
+    }
 
     return InkWell(
       onTap: () => _showCategorySelector(isTo: isTo),
@@ -885,6 +1006,18 @@ class _TransactionFormState extends State<TransactionForm> {
                   : colorScheme.onSurface,
             ),
           ),
+          if (cat != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              "₹${CurrencyFormatter.format(currentBalance ?? 0.0)}",
+              style: TextStyle(
+                fontFamily: 'Outfit',
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: shouldShowRed ? colorScheme.error : colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+              ),
+            ),
+          ],
         ],
       ),
     );

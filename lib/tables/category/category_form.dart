@@ -401,7 +401,7 @@ class _CategoryFormState extends State<CategoryForm> {
                             builder: (context) => const UpiScannerScreen(),
                           ),
                         );
-                        if (result != null && mounted) {
+                        if (result != null && context.mounted) {
                           final extracted = _extractUpiId(result);
                           if (extracted != null) {
                             setState(() {
@@ -413,6 +413,7 @@ class _CategoryFormState extends State<CategoryForm> {
                             );
                           }
                         }
+
                       },
                     ),
                   ),
