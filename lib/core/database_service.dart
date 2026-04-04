@@ -27,6 +27,17 @@ class DatabaseService {
     );
   }
 
+  static Future<void> _createIndexes(Database db) async {
+    // Transactions: indexed for active + date filtering (used in every balance/PNL query)
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_tx_active ON transactions(isActive)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(date)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_tx_from ON transactions(fromCategoryId)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_tx_to ON transactions(toCategoryId)');
+    // Category: indexed for type and active filtering
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_cat_typeId ON category(typeId)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_cat_active ON category(isActive)');
+  }
+
   static Future<void> _onCreate(Database db, int version) async {
     await db.execute('''
       CREATE TABLE type (
@@ -68,5 +79,8 @@ class DatabaseService {
         FOREIGN KEY(toCategoryId) REFERENCES category(id)
       )
     ''');
+
+    // Create performance indexes on first install
+    await _createIndexes(db);
   }
 }

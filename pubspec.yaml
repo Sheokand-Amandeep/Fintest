@@ -1,5 +1,5 @@
 name: fintracker
-description: "A new Flutter project."
+description: "Fintracker — Personal finance tracker for managing categories, types, and transactions."
 publish_to: 'none' 
 
 version: 1.0.0+1

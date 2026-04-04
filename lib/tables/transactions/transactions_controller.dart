@@ -141,7 +141,6 @@ class TransactionController {
     }
   }
 
-  /// 🔥 NEW: Save handler
   Future<void> saveTransaction({
     required bool isEditing,
     required TransactionModel transaction,
@@ -206,8 +205,7 @@ class TransactionController {
     List<String> conditions = [];
     List<dynamic> args = [];
 
-    /// Active filter
-    /// Active filter (Cascading)
+    /// Active filter (cascading — includes type and category chain)
     if (getActiveOnly) {
       conditions.add('t.isActive = ?');
       args.add(1);

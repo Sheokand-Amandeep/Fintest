@@ -51,16 +51,10 @@ class AppColors {
   static const Color primary = Colors.blue;
   static const Color total = Colors.blueAccent;
 
-  // Semantic colors
+  // Semantic financial colors
   static const Color green = Color(0xFF2E7D32); // Material Green 800
   static const Color red = Color(0xFFC62828);   // Material Red 800
   static const Color grey = Color(0xFF616161);  // Material Grey 700
-
-  // Category specific
-  static const Color income = green;
-  static const Color expense = red;
-  static const Color transfer = grey;
-  static const Color myAccount = Colors.purple;
 }
 
 class AppStyles {

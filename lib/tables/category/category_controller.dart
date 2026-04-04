@@ -356,8 +356,6 @@ class CategoryController {
     return balance;
   }
 
-
-
   Future<CategoryModel?> getCategoryById(int id) async {
     final db = await DatabaseService.database;
 
@@ -387,8 +385,7 @@ class CategoryController {
     List<String> conditions = [];
     List<dynamic> args = [];
 
-    /// Active filter
-    /// Active filter (Cascading)
+    /// Active filter (cascading — includes type and category chain)
     if (getActiveOnly) {
       conditions.add('c.isActive = ?');
       args.add(1);
