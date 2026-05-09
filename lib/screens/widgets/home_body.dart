@@ -38,7 +38,7 @@ class HomeBody extends StatelessWidget {
         endDate: endDate,
       );
     } else {
-      return const Center(child: Text("Welcome to Fintracker"));
+      return const Center(child: Text("Welcome to FIntracker"));
     }
 
   }

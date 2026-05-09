@@ -42,6 +42,7 @@ class _TransactionListState extends State<TransactionList> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: controller.getTransactions(
           getActiveOnly: !widget.settingsController.showHiddenItems,
@@ -63,11 +64,12 @@ class _TransactionListState extends State<TransactionList> {
         },
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'add_fab',
         onPressed: () async {
           await TransactionForm.show(context);
           if (mounted) setState(() {});
         },
-        child: Icon(Icons.add),
+        child: const Icon(Icons.add),
       ),
     );
   }

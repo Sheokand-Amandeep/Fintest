@@ -4,6 +4,7 @@ import 'category_controller.dart';
 import 'category_card.dart';
 import 'category_form.dart';
 import 'category_detail.dart';
+import 'category_balance_scope.dart';
 import '../../core/settings_controller.dart';
 
 class CategoryListView extends StatefulWidget {
@@ -15,6 +16,7 @@ class CategoryListView extends StatefulWidget {
   final bool hideZeroBalance;
   final bool shrinkWrap;
   final ScrollPhysics? physics;
+  final CategoryBalanceScope? detailBalanceScope;
 
   const CategoryListView({
     super.key,
@@ -26,6 +28,7 @@ class CategoryListView extends StatefulWidget {
     this.hideZeroBalance = false,
     this.shrinkWrap = false,
     this.physics,
+    this.detailBalanceScope,
   });
 
   @override
@@ -72,7 +75,7 @@ class _CategoryListViewState extends State<CategoryListView> {
       itemBuilder: (context, index) {
         final category = widget.categories[index];
         final balance = widget.balances?[category.id] ?? 0.0;
-        
+
         if (widget.hideZeroBalance && balance.abs() < 0.005) {
           return const SizedBox.shrink();
         }
@@ -131,6 +134,7 @@ class _CategoryListViewState extends State<CategoryListView> {
                   builder: (_) => CategoryDetail(
                     category: category,
                     settingsController: widget.settingsController,
+                    balanceScope: widget.detailBalanceScope,
                   ),
                 ),
               );

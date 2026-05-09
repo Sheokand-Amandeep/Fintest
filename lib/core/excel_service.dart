@@ -18,7 +18,6 @@ class ExcelService {
       TextCellValue('name'),
       TextCellValue('behaviour'),
       TextCellValue('isMyAccount'),
-      TextCellValue('upi'),
       TextCellValue('isActive'),
     ]);
     for (var row in types) {
@@ -27,7 +26,6 @@ class ExcelService {
         TextCellValue(row['name']?.toString() ?? ''),
         TextCellValue(row['behaviour']?.toString() ?? ''),
         TextCellValue(row['isMyAccount']?.toString() ?? ''),
-        TextCellValue(row['upi']?.toString() ?? ''),
         TextCellValue(row['isActive']?.toString() ?? ''),
       ]);
     }
@@ -39,9 +37,7 @@ class ExcelService {
       TextCellValue('id'),
       TextCellValue('name'),
       TextCellValue('typeId'),
-      TextCellValue('type'),
       TextCellValue('description'),
-      TextCellValue('upiId'),
       TextCellValue('isActive'),
       TextCellValue('createdAt'),
       TextCellValue('updatedAt'),
@@ -51,9 +47,7 @@ class ExcelService {
         TextCellValue(row['id']?.toString() ?? ''),
         TextCellValue(row['name']?.toString() ?? ''),
         TextCellValue(row['typeId']?.toString() ?? ''),
-        TextCellValue(row['type']?.toString() ?? ''),
         TextCellValue(row['description']?.toString() ?? ''),
-        TextCellValue(row['upiId']?.toString() ?? ''),
         TextCellValue(row['isActive']?.toString() ?? ''),
         TextCellValue(row['createdAt']?.toString() ?? ''),
         TextCellValue(row['updatedAt']?.toString() ?? ''),
@@ -66,7 +60,6 @@ class ExcelService {
     transactionsSheet.appendRow([
       TextCellValue('id'),
       TextCellValue('date'),
-      TextCellValue('type'),
       TextCellValue('fromCategoryId'),
       TextCellValue('amount'),
       TextCellValue('toCategoryId'),
@@ -79,7 +72,6 @@ class ExcelService {
       transactionsSheet.appendRow([
         TextCellValue(row['id']?.toString() ?? ''),
         TextCellValue(row['date']?.toString() ?? ''),
-        TextCellValue(row['type']?.toString() ?? ''),
         TextCellValue(row['fromCategoryId']?.toString() ?? ''),
         TextCellValue(row['amount']?.toString() ?? ''),
         TextCellValue(row['toCategoryId']?.toString() ?? ''),
@@ -124,15 +116,13 @@ class ExcelService {
             var name = _parseCell(row[1]);
             var behaviour = _parseCell(row[2]);
             var isMyAccount = _parseCell(row[3]);
-            var upi = _parseCell(row[4]);
-            var isActive = _parseCell(row[5]);
+            var isActive = _parseCell(row[4]);
 
             var data = {
               'id': int.tryParse(id),
               'name': name == '' ? null : name,
               'behaviour': behaviour == '' ? null : behaviour,
               'isMyAccount': int.tryParse(isMyAccount) ?? 0,
-              'upi': int.tryParse(upi) ?? 0,
               'isActive': int.tryParse(isActive) ?? 1,
             };
 
@@ -163,20 +153,16 @@ class ExcelService {
             var id = _parseCell(row[0]);
             var name = _parseCell(row[1]);
             var typeId = _parseCell(row[2]);
-            var type = _parseCell(row[3]);
-            var description = _parseCell(row[5]);
-            var upiId = _parseCell(row[6]);
-            var isActive = _parseCell(row[9]);
-            var createdAt = _parseCell(row[10]);
-            var updatedAt = _parseCell(row[11]);
+            var description = _parseCell(row[3]);
+            var isActive = _parseCell(row[4]);
+            var createdAt = _parseCell(row[5]);
+            var updatedAt = _parseCell(row[6]);
 
             var data = {
               'id': int.tryParse(id),
               'name': name == '' ? null : name,
               'typeId': int.tryParse(typeId),
-              'type': type == '' ? null : type,
               'description': description == '' ? null : description,
-              'upiId': upiId == '' ? null : upiId,
               'isActive': int.tryParse(isActive) ?? 1,
               'createdAt': createdAt == '' ? null : createdAt,
               'updatedAt': updatedAt == '' ? null : updatedAt,
@@ -208,19 +194,17 @@ class ExcelService {
             if (row.isEmpty || row[0] == null) continue;
             var id = _parseCell(row[0]);
             var date = _parseCell(row[1]);
-            var type = _parseCell(row[2]);
-            var fromCategoryId = _parseCell(row[3]);
-            var amount = _parseCell(row[4]);
-            var toCategoryId = _parseCell(row[5]);
-            var description = _parseCell(row[6]);
-            var isActive = _parseCell(row[7]);
-            var createdAt = _parseCell(row[8]);
-            var updatedAt = _parseCell(row[9]);
+            var fromCategoryId = _parseCell(row[2]);
+            var amount = _parseCell(row[3]);
+            var toCategoryId = _parseCell(row[4]);
+            var description = _parseCell(row[5]);
+            var isActive = _parseCell(row[6]);
+            var createdAt = _parseCell(row[7]);
+            var updatedAt = _parseCell(row[8]);
 
             var data = {
               'id': int.tryParse(id),
               'date': date == '' ? null : date,
-              'type': type == '' ? null : type,
               'fromCategoryId': int.tryParse(fromCategoryId),
               'amount': double.tryParse(amount) ?? 0.0,
               'toCategoryId': int.tryParse(toCategoryId),

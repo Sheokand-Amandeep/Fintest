@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:fintracker/screens/widgets/home_body.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:quick_actions/quick_actions.dart';
@@ -27,6 +28,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   String activeTab = "Balance";
+  bool _isOpeningShortcutTransaction = false;
 
   DateTime? _startDate;
   DateTime? _endDate;
@@ -34,7 +36,6 @@ class _HomeScreenState extends State<HomeScreen> {
     {"label": "Balance", "icon": Icons.account_balance_wallet_outlined},
     {"label": "PNL", "icon": Icons.analytics_outlined},
     {"label": "Transactions", "icon": Icons.list_rounded},
-
   ];
 
   @override
@@ -48,11 +49,7 @@ class _HomeScreenState extends State<HomeScreen> {
     const QuickActions quickActions = QuickActions();
     quickActions.initialize((String shortcutType) {
       if (shortcutType == 'new_transaction') {
-        Future.delayed(Duration.zero, () {
-          if (mounted) {
-            TransactionForm.show(context);
-          }
-        });
+        _openShortcutTransactionForm();
       }
     });
 
@@ -63,6 +60,27 @@ class _HomeScreenState extends State<HomeScreen> {
         icon: 'action_new',
       ),
     ]);
+  }
+
+  void _openShortcutTransactionForm() {
+    if (_isOpeningShortcutTransaction) return;
+    _isOpeningShortcutTransaction = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) {
+        _isOpeningShortcutTransaction = false;
+        return;
+      }
+
+      final saved = await TransactionForm.show(context);
+
+      if (!mounted) return;
+      _isOpeningShortcutTransaction = false;
+
+      if (saved == true) {
+        SystemNavigator.pop();
+      }
+    });
   }
 
   Future<void> saveTabOrder() async {
@@ -161,46 +179,49 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ]
         : activeTab == 'Balance'
-            ? [
-                ListenableBuilder(
-                  listenable: widget.settingsController,
-                  builder: (context, _) {
-                    final isToday = DateUtils.isSameDay(
-                      widget.settingsController.balanceDate,
-                      DateTime.now(),
-                    );
-                    return Row(
-                      children: [
-                        if (!isToday)
-                          IconButton(
-                            icon: const Icon(Icons.close, size: 20),
-                            onPressed: () => widget.settingsController.setBalanceDate(DateTime.now()),
-                            tooltip: "Reset to Today",
-                          ),
-                        IconButton(
-                          icon: Icon(
-                            Icons.calendar_today,
-                            color: !isToday ? Theme.of(context).colorScheme.primary : null,
-                          ),
-                          onPressed: () async {
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate: widget.settingsController.balanceDate,
-                              firstDate: DateTime(2000),
-                              lastDate: DateTime(2100),
-                            );
-                            if (picked != null) {
-                              widget.settingsController.setBalanceDate(picked);
-                            }
-                          },
-                          tooltip: "Select Date",
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ]
-            : [];
+        ? [
+            ListenableBuilder(
+              listenable: widget.settingsController,
+              builder: (context, _) {
+                final isToday = DateUtils.isSameDay(
+                  widget.settingsController.balanceDate,
+                  DateTime.now(),
+                );
+                return Row(
+                  children: [
+                    if (!isToday)
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 20),
+                        onPressed: () => widget.settingsController
+                            .setBalanceDate(DateTime.now()),
+                        tooltip: "Reset to Today",
+                      ),
+                    IconButton(
+                      icon: Icon(
+                        Icons.calendar_today,
+                        color: !isToday
+                            ? Theme.of(context).colorScheme.primary
+                            : null,
+                      ),
+                      onPressed: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: widget.settingsController.balanceDate,
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime(2100),
+                        );
+                        if (picked != null) {
+                          widget.settingsController.setBalanceDate(picked);
+                        }
+                      },
+                      tooltip: "Select Date",
+                    ),
+                  ],
+                );
+              },
+            ),
+          ]
+        : [];
 
     return Scaffold(
       key: _scaffoldKey,

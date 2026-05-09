@@ -58,7 +58,7 @@ class MenuSidebar extends StatelessWidget {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        "Fintracker",
+                        "FIntracker",
                         style: TextStyle(
                           fontFamily: 'Outfit',
                           fontSize: 22,
@@ -97,10 +97,6 @@ class MenuSidebar extends StatelessWidget {
                     value: settingsController.showHiddenItems,
                     onChanged: (val) =>
                         settingsController.setShowHiddenItems(val),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16),
-                    child: Divider(height: 16),
                   ),
                   _buildHeader("Data Management"),
                   _buildMenuItem(
@@ -172,7 +168,7 @@ class MenuSidebar extends StatelessWidget {
                   const Divider(),
                   const SizedBox(height: 16),
                   Text(
-                    "Fintracker App",
+                    "FIntracker App",
                     style: TextStyle(
                       fontFamily: 'Outfit',
                       fontSize: 14,

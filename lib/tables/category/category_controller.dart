@@ -360,11 +360,10 @@ class CategoryController {
     final db = await DatabaseService.database;
 
     final List<Map<String, dynamic>> maps = await db.rawQuery('''
-      SELECT c.*, t.id as typeTableId, t.name as behaviourName, t.behaviour, t.isMyAccount, t.upi
+      SELECT c.*, t.id as typeTableId, t.name as behaviourName, t.behaviour, t.isMyAccount
       FROM category c
       LEFT JOIN type t ON c.typeId = t.id
       WHERE c.id = ?
-
     ''', [id]);
 
     if (maps.isNotEmpty) {
@@ -419,11 +418,10 @@ class CategoryController {
     }
 
     final List<Map<String, dynamic>> maps = await db.rawQuery('''
-      SELECT c.*, t.id as typeTableId, t.name as behaviourName, t.behaviour, t.isMyAccount, t.upi
+      SELECT c.*, t.id as typeTableId, t.name as behaviourName, t.behaviour, t.isMyAccount
       FROM category c
       LEFT JOIN type t ON c.typeId = t.id
       $whereClause
-
     ''', args);
 
     return List.generate(maps.length, (i) {
@@ -441,7 +439,7 @@ class CategoryController {
     }
 
     final List<Map<String, dynamic>> maps = await db.rawQuery('''
-      SELECT c.*, t.id as typeTableId, t.name as behaviourName, t.behaviour, t.isMyAccount, t.upi
+      SELECT c.*, t.id as typeTableId, t.name as behaviourName, t.behaviour, t.isMyAccount
       FROM category c
       LEFT JOIN type t ON c.typeId = t.id
       WHERE $whereClause

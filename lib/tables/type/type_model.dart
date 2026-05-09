@@ -5,7 +5,6 @@ class TypeModel {
   String? name;
   TypeBehaviour? behaviour;
   bool? isMyAccount;
-  bool? upi;
   bool? isActive;
 
   TypeModel({
@@ -13,7 +12,6 @@ class TypeModel {
     this.name,
     this.behaviour,
     this.isMyAccount,
-    this.upi,
     this.isActive = true,
   });
 
@@ -23,7 +21,6 @@ class TypeModel {
       'name': name,
       'behaviour': behaviour?.name,
       'isMyAccount': isMyAccount == true ? 1 : 0,
-      'upi': upi == true ? 1 : 0,
       'isActive': isActive == false ? 0 : 1,
     };
   }
@@ -39,8 +36,6 @@ class TypeModel {
             )
           : null,
       isMyAccount: map['isMyAccount'] == 1,
-      upi: map['upi'] == 1,
-
       isActive: map['isActive'] != 0,
     );
   }

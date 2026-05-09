@@ -1,5 +1,5 @@
 name: fintracker
-description: "Fintracker — Personal finance tracker for managing categories, types, and transactions."
+description: "FIntracker — Personal finance tracker for managing categories, types, and transactions."
 publish_to: 'none' 
 
 version: 1.0.0+1
@@ -15,7 +15,7 @@ dependencies:
   sqflite: ^2.4.2
   path: ^1.9.1
   google_fonts: ^8.0.2
-  mobile_scanner: ^3.5.0
+
   url_launcher: ^6.2.5
   quick_actions: ^1.1.0
   flutter_launcher_icons: ^0.14.4
@@ -23,13 +23,15 @@ dependencies:
   file_picker: ^8.1.5
   share_plus: ^10.1.2
   path_provider: ^2.1.5
-  android_intent_plus: ^5.1.0
+  intl: ^0.19.0
+
 
   
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_flavorizr: ^2.2.3
 flutter:
 
   uses-material-design: true
@@ -44,3 +46,34 @@ flutter_launcher_icons:
   ios: false
   image_path: "assets/app_icon.png"
   min_sdk_android: 21
+
+flavorizr:
+  app:
+    android:
+      flavorDimensions: "flavor-type"
+  instructions:
+    - assets:download
+    - assets:extract
+    - android:androidManifest
+    - android:buildGradle
+    - android:dummyAssets
+    - ios:xcconfig
+    - ios:buildTargets
+    - ios:schema
+    - ios:dummyAssets
+    - ios:plist
+  flavors:
+    main:
+      app:
+        name: "Fintracker"
+      android:
+        applicationId: "com.fintracker.app"
+      ios:
+        bundleId: "com.fintracker.app"
+    beta:
+      app:
+        name: "Fintest"
+      android:
+        applicationId: "com.fintracker.app.beta"
+      ios:
+        bundleId: "com.fintracker.app.beta"

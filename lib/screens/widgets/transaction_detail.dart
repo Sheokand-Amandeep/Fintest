@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../tables/category/category_controller.dart';
+import '../../tables/category/category_balance_scope.dart';
 import '../../tables/category/category_detail.dart';
+import '../../tables/type/type_model.dart';
 import '../../core/settings_controller.dart';
 import '../../core/utils.dart';
 
@@ -24,20 +26,35 @@ class TransactionDetailDialog extends StatelessWidget {
 
     if (toBehaviour == 'Debtor') return Colors.red;
     if (fromBehaviour == 'Creditor') return Colors.green;
-    if (fromBehaviour == 'General' && fromIsMyAccount && toBehaviour == 'General' && !toIsMyAccount) return Colors.red;
-    if (fromBehaviour == 'General' && !fromIsMyAccount && toBehaviour == 'General' && toIsMyAccount) return Colors.green;
+    if (fromBehaviour == 'General' &&
+        fromIsMyAccount &&
+        toBehaviour == 'General' &&
+        !toIsMyAccount) {
+      return Colors.red;
+    }
+    if (fromBehaviour == 'General' &&
+        !fromIsMyAccount &&
+        toBehaviour == 'General' &&
+        toIsMyAccount) {
+      return Colors.green;
+    }
     return Colors.grey;
   }
 
   Future<void> _navigateToCategory(BuildContext context, int categoryId) async {
     final category = await CategoryController().getCategoryById(categoryId);
     if (category != null && context.mounted) {
+      final transactionDate = DateTime.tryParse(tx['date']?.toString() ?? '');
+      final isGeneral = category.type?.behaviour == TypeBehaviour.general;
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (context) => CategoryDetail(
             category: category,
             settingsController: settingsController,
+            balanceScope: !isGeneral && transactionDate != null
+                ? CategoryBalanceScope.month(transactionDate)
+                : const CategoryBalanceScope.allTime(),
           ),
         ),
       );

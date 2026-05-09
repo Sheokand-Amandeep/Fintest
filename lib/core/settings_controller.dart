@@ -15,11 +15,11 @@ class SettingsController extends ChangeNotifier {
   Future<void> loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
     _showHiddenItems = prefs.getBool("show_hidden_items") ?? false;
-    
+
     _pnlMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
     _balanceDate = DateTime.now();
     await prefs.setString("pnl_month", _pnlMonth.toIso8601String());
-    
+
     notifyListeners();
   }
 

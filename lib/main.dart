@@ -10,10 +10,14 @@ void main() async {
   final themeController = ThemeController();
   final settingsController = SettingsController();
 
-  await Future.wait([
-    themeController.loadTheme(),
-    settingsController.loadSettings(),
-  ]);
+  try {
+    await Future.wait([
+      themeController.loadTheme(),
+      settingsController.loadSettings(),
+    ]);
+  } catch (e) {
+    debugPrint("Critical error during app initialization: $e");
+  }
 
   runApp(
     MyApp(
@@ -40,7 +44,7 @@ class MyApp extends StatelessWidget {
 
       builder: (context, _) {
         return MaterialApp(
-          title: 'Fintracker',
+          title: 'FIntracker',
           debugShowCheckedModeBanner: false,
           themeMode: themeController.themeMode,
           theme: AppTheme.lightTheme,

@@ -21,10 +21,9 @@ class _TypeFormState extends State<TypeForm> {
   final TypeController controller = TypeController();
 
   TypeBehaviour? selectedBehaviour;
-  bool isMyAccount = false;
-  bool upi = false;
   bool isActive = true;
   bool nameExists = false;
+  bool isMyAccount = false;
   Timer? _debounce;
 
   final FocusNode nameFocus = FocusNode();
@@ -37,7 +36,6 @@ class _TypeFormState extends State<TypeForm> {
     nameController = TextEditingController(text: widget.type?.name ?? "");
     selectedBehaviour = widget.type?.behaviour ?? TypeBehaviour.general;
     isMyAccount = widget.type?.isMyAccount ?? false;
-    upi = widget.type?.upi ?? false;
     isActive = widget.type?.isActive ?? true;
     nameController.addListener(() => setState(() {}));
   }
@@ -51,7 +49,6 @@ class _TypeFormState extends State<TypeForm> {
         widget.type!.name = name;
         widget.type!.behaviour = selectedBehaviour;
         widget.type!.isMyAccount = isMyAccount;
-        widget.type!.upi = upi;
         widget.type!.isActive = isActive;
         await controller.updateType(widget.type!);
         if (!mounted) return;
@@ -61,7 +58,6 @@ class _TypeFormState extends State<TypeForm> {
           name: name,
           behaviour: selectedBehaviour,
           isMyAccount: isMyAccount,
-          upi: upi,
           isActive: isActive,
         );
         final id = await controller.insertType(type);
@@ -90,28 +86,10 @@ class _TypeFormState extends State<TypeForm> {
         elevation: 0,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 120),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              "Type Information",
-              style: TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              "Fill in the details below to ${isEditing ? 'update' : 'create'} your category type.",
-              style: const TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 14,
-                color: Colors.grey,
-              ),
-            ),
-            const SizedBox(height: 32),
             TextField(
               controller: nameController,
               focusNode: nameFocus,
@@ -183,18 +161,7 @@ class _TypeFormState extends State<TypeForm> {
               value: isMyAccount,
               onChanged: (value) => setState(() => isMyAccount = value),
             ),
-            SwitchListTile(
-              title: const Text(
-                "UPI",
-                style: TextStyle(fontFamily: 'Outfit'),
-              ),
-              subtitle: const Text(
-                "Enable UPI scanning and payments for categories of this type",
-                style: TextStyle(fontSize: 12),
-              ),
-              value: upi,
-              onChanged: (value) => setState(() => upi = value),
-            ),
+
             if (isEditing)
               SwitchListTile(
                 title: const Text(
@@ -204,27 +171,41 @@ class _TypeFormState extends State<TypeForm> {
                 value: isActive,
                 onChanged: (value) => setState(() => isActive = value),
               ),
-            const SizedBox(height: 40),
-            ElevatedButton(
-              onPressed:
-                  (selectedBehaviour == null ||
-                      nameController.text.trim().isEmpty ||
-                      nameExists)
-                  ? null
-                  : saveType,
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size.fromHeight(50),
-              ),
-              child: Text(
-                isEditing ? "Update Type" : "Create Type",
-                style: const TextStyle(
-                  fontFamily: 'Outfit',
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: AnimatedPadding(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        padding: EdgeInsets.only(
+          left: 24,
+          right: 24,
+          bottom: MediaQuery.of(context).viewInsets.bottom > 0
+              ? MediaQuery.of(context).viewInsets.bottom + 12
+              : 24,
+          top: 8,
+        ),
+        child: SafeArea(
+          top: false,
+          child: ElevatedButton(
+            onPressed:
+                (selectedBehaviour == null ||
+                    nameController.text.trim().isEmpty ||
+                    nameExists)
+                ? null
+                : saveType,
+            style: ElevatedButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
+            ),
+            child: Text(
+              isEditing ? "Update Type" : "Create Type",
+              style: const TextStyle(
+                fontFamily: 'Outfit',
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

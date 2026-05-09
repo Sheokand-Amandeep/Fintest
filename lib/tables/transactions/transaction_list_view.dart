@@ -176,70 +176,128 @@ class _TransactionListViewState extends State<TransactionListView> {
           : emptyWidget;
     }
 
-    final groupKeys = _groupKeys;
+    final slivers = _buildTransactionSlivers(context);
 
-    List<Widget> sliverChildren = [];
-    for (var key in groupKeys) {
+    if (widget.isSliver) {
+      return SliverMainAxisGroup(slivers: slivers);
+    }
+
+    return CustomScrollView(slivers: slivers);
+  }
+
+  List<Widget> _buildTransactionSlivers(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final slivers = <Widget>[];
+
+    for (var key in _groupKeys) {
       final groupTransactions = _groupedTransactions[key]!;
       final netChange = _netChanges[key] ?? 0.0;
 
-      sliverChildren.add(
-        Container(
-          margin: const EdgeInsets.only(top: 8, bottom: 2, left: 1, right: 1),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: AppColors.grey.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(10),
-            border: const Border(
-              left: BorderSide(color: AppColors.primary, width: 3),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                key.toUpperCase(),
-                style: TextStyle(
-                  fontFamily: 'Outfit',
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.grey[700],
-                  letterSpacing: 1.5,
-                ),
-              ),
-              Text(
-                "NET: ${netChange >= 0 ? '+' : ''}₹${CurrencyFormatter.format(netChange)}",
-                style: TextStyle(
-                  fontFamily: 'Outfit',
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
-                  color: netChange >= 0 ? AppColors.green : AppColors.red,
-                ),
-              ),
-            ],
+      slivers.add(
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _MonthHeaderDelegate(
+            month: key,
+            netChange: netChange,
+            colorScheme: colorScheme,
           ),
         ),
       );
 
-      for (var tx in groupTransactions) {
-        sliverChildren.add(
-          TransactionListItem(
-            tx: tx,
-            settingsController: widget.settingsController,
-            focusCategoryId: widget.focusCategoryId,
-            onRefresh: widget.onRefresh,
-            onDelete: (id) => _showDeleteDialog(id),
-            onToggleActive: (transaction) => _toggleTransactionActive(transaction),
+      slivers.add(
+        SliverList(
+          delegate: SliverChildBuilderDelegate((context, index) {
+            final tx = groupTransactions[index];
+            return TransactionListItem(
+              tx: tx,
+              settingsController: widget.settingsController,
+              focusCategoryId: widget.focusCategoryId,
+              onRefresh: widget.onRefresh,
+              onDelete: (id) => _showDeleteDialog(id),
+              onToggleActive: (transaction) =>
+                  _toggleTransactionActive(transaction),
+            );
+          }, childCount: groupTransactions.length),
+        ),
+      );
+    }
+
+    return slivers;
+  }
+}
+
+class _MonthHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final String month;
+  final double netChange;
+  final ColorScheme colorScheme;
+
+  const _MonthHeaderDelegate({
+    required this.month,
+    required this.netChange,
+    required this.colorScheme,
+  });
+
+  static const double _height = 36;
+
+  @override
+  double get minExtent => _height;
+
+  @override
+  double get maxExtent => _height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return Material(
+      color: colorScheme.surface,
+      elevation: overlapsContent ? 2 : 0,
+      child: Container(
+        alignment: Alignment.center,
+        margin: const EdgeInsets.only(top: 8, bottom: 2, left: 1, right: 1),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: AppColors.grey.withValues(alpha: 0.05),
+          borderRadius: BorderRadius.circular(10),
+          border: const Border(
+            left: BorderSide(color: AppColors.primary, width: 3),
           ),
-        );
-      }
-    }
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              month.toUpperCase(),
+              style: TextStyle(
+                fontFamily: 'Outfit',
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                color: Colors.grey[700],
+                letterSpacing: 1.5,
+              ),
+            ),
+            Text(
+              "NET: ${netChange >= 0 ? '+' : ''}\u20B9${CurrencyFormatter.format(netChange)}",
+              style: TextStyle(
+                fontFamily: 'Outfit',
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                color: netChange >= 0 ? AppColors.green : AppColors.red,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
-    if (widget.isSliver) {
-      return SliverList(delegate: SliverChildListDelegate(sliverChildren));
-    }
-
-    return ListView(children: sliverChildren);
+  @override
+  bool shouldRebuild(covariant _MonthHeaderDelegate oldDelegate) {
+    return month != oldDelegate.month ||
+        netChange != oldDelegate.netChange ||
+        colorScheme != oldDelegate.colorScheme;
   }
 }
 
@@ -324,11 +382,11 @@ class TransactionListItem extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0.25),
         child: Container(
           decoration: BoxDecoration(
-            boxShadow: color == AppColors.green 
-                ? AppStyles.greenShadow 
-                : color == AppColors.red 
-                    ? AppStyles.redShadow 
-                    : AppStyles.greyShadow,
+            boxShadow: color == AppColors.green
+                ? AppStyles.greenShadow
+                : color == AppColors.red
+                ? AppStyles.redShadow
+                : AppStyles.greyShadow,
           ),
           child: Card(
             elevation: 0,
@@ -354,7 +412,10 @@ class TransactionListItem extends StatelessWidget {
               onLongPress: () => onDelete(tx['id']),
               borderRadius: BorderRadius.circular(20),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 child: Row(
                   children: [
                     Container(

@@ -4,7 +4,6 @@ import 'category_model.dart';
 import '../type/type_model.dart';
 import '../type/type_controller.dart';
 import 'dart:async';
-import '../../screens/upi_scanner_screen.dart';
 import '../../core/widgets/searchable_selector.dart';
 import '../type/type_form.dart';
 
@@ -25,7 +24,6 @@ class CategoryForm extends StatefulWidget {
 class _CategoryFormState extends State<CategoryForm> {
   late TextEditingController nameController;
   late TextEditingController descriptionController;
-  late TextEditingController upiIdController;
   final CategoryController controller = CategoryController();
   final TypeController typeController = TypeController();
 
@@ -38,14 +36,12 @@ class _CategoryFormState extends State<CategoryForm> {
   final FocusNode typeFocus = FocusNode();
   final FocusNode valueFocus = FocusNode();
   final FocusNode descFocus = FocusNode();
-  final FocusNode upiFocus = FocusNode();
 
   // For tracking changes
   late String initialName;
   late int? initialTypeId;
   String initialValue = "";
   late String initialDesc;
-  late String initialUpiId;
 
   bool get isEditing => widget.category != null;
 
@@ -56,12 +52,10 @@ class _CategoryFormState extends State<CategoryForm> {
     initialName = widget.category?.name ?? "";
     initialTypeId = widget.category?.typeId ?? widget.initialType?.id;
     initialDesc = widget.category?.description ?? "";
-    initialUpiId = widget.category?.upiId ?? "";
 
     nameController = TextEditingController(text: initialName);
     selectedType = widget.category?.type ?? widget.initialType;
     descriptionController = TextEditingController(text: initialDesc);
-    upiIdController = TextEditingController(text: initialUpiId);
 
     _loadTypes();
   }
@@ -82,8 +76,7 @@ class _CategoryFormState extends State<CategoryForm> {
   bool _isDirty() {
     return nameController.text.trim() != initialName ||
         selectedType?.id != initialTypeId ||
-        descriptionController.text.trim() != initialDesc ||
-        upiIdController.text.trim() != initialUpiId;
+        descriptionController.text.trim() != initialDesc;
   }
 
   Future<bool> _onWillPop() async {
@@ -126,7 +119,6 @@ class _CategoryFormState extends State<CategoryForm> {
   Future<void> saveCategory() async {
     String name = capitalize(nameController.text.trim());
     String description = descriptionController.text.trim();
-    String upiId = upiIdController.text.trim();
 
     if (name.isEmpty) return;
 
@@ -138,7 +130,6 @@ class _CategoryFormState extends State<CategoryForm> {
         category.typeId = selectedType?.id;
         category.type = selectedType;
         category.description = description;
-        category.upiId = upiId;
         category.updatedAt = DateTime.now();
         category.isActive = true;
         await controller.updateCategory(category);
@@ -148,7 +139,6 @@ class _CategoryFormState extends State<CategoryForm> {
           typeId: selectedType?.id,
           type: selectedType,
           description: description,
-          upiId: upiId,
           isActive: true,
           createdAt: DateTime.now(),
         );
@@ -267,32 +257,6 @@ class _CategoryFormState extends State<CategoryForm> {
     );
   }
 
-  String? _extractUpiId(String qrData) {
-    if (qrData.isEmpty) return null;
-
-    // Try as URI
-    final uri = Uri.tryParse(qrData);
-    if (uri != null && uri.queryParameters.containsKey('pa')) {
-      return uri.queryParameters['pa'];
-    }
-
-    // Check if it contains 'pa=' manually (sometimes tryParse fails on upi://)
-    if (qrData.contains('pa=')) {
-      final regExp = RegExp(r'pa=([^&]+)');
-      final match = regExp.firstMatch(qrData);
-      if (match != null) {
-        return match.group(1);
-      }
-    }
-
-    // If it's just a UPI ID (contains @)
-    if (qrData.contains('@')) {
-      return qrData.trim();
-    }
-
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -313,28 +277,10 @@ class _CategoryFormState extends State<CategoryForm> {
           elevation: 0,
         ),
         body: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 120),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                "Category Information",
-                style: TextStyle(
-                  fontFamily: 'Outfit',
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                "Fill in the details below to ${isEditing ? 'update' : 'create'} your category.",
-                style: TextStyle(
-                  fontFamily: 'Outfit',
-                  fontSize: 14,
-                  color: Colors.grey,
-                ),
-              ),
-              const SizedBox(height: 32),
               TextField(
                 controller: nameController,
                 focusNode: nameFocus,
@@ -379,47 +325,7 @@ class _CategoryFormState extends State<CategoryForm> {
                 onTap: _showTypeSelector,
               ),
               const SizedBox(height: 20),
-              if (selectedType?.upi == true) ...[
-                const SizedBox(height: 20),
-                TextField(
-                  controller: upiIdController,
-                  focusNode: upiFocus,
-                  textInputAction: TextInputAction.next,
-                  onSubmitted: (_) {
-                    _jumpToNextEmptyField();
-                  },
-                  decoration: InputDecoration(
-                    labelText: "UPI ID",
-                    hintText: "example@upi",
-                    prefixIcon: const Icon(Icons.qr_code_2_rounded),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.qr_code_scanner_rounded),
-                      onPressed: () async {
-                        final result = await Navigator.push<String>(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const UpiScannerScreen(),
-                          ),
-                        );
-                        if (result != null && context.mounted) {
-                          final extracted = _extractUpiId(result);
-                          if (extracted != null) {
-                            setState(() {
-                              upiIdController.text = extracted;
-                            });
-                          } else {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text("Invalid QR Code")),
-                            );
-                          }
-                        }
 
-                      },
-                    ),
-                  ),
-                  style: const TextStyle(fontFamily: 'Outfit'),
-                ),
-              ],
               const SizedBox(height: 20),
               TextField(
                 controller: descriptionController,
@@ -441,21 +347,35 @@ class _CategoryFormState extends State<CategoryForm> {
                 ),
                 style: TextStyle(fontFamily: 'Outfit'),
               ),
-              const SizedBox(height: 40),
-              ElevatedButton(
-                onPressed: (nameExists || selectedType == null)
-                    ? null
-                    : saveCategory,
-                child: Text(
-                  isEditing ? "Update Category" : "Create Category",
-                  style: TextStyle(
-                    fontFamily: 'Outfit',
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+            ],
+          ),
+        ),
+        bottomNavigationBar: AnimatedPadding(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          padding: EdgeInsets.only(
+            left: 24,
+            right: 24,
+            bottom: MediaQuery.of(context).viewInsets.bottom > 0
+                ? MediaQuery.of(context).viewInsets.bottom + 12
+                : 24,
+            top: 8,
+          ),
+          child: SafeArea(
+            top: false,
+            child: ElevatedButton(
+              onPressed: (nameExists || selectedType == null)
+                  ? null
+                  : saveCategory,
+              child: Text(
+                isEditing ? "Update Category" : "Create Category",
+                style: TextStyle(
+                  fontFamily: 'Outfit',
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -471,8 +391,6 @@ class _CategoryFormState extends State<CategoryForm> {
     typeFocus.dispose();
     valueFocus.dispose();
     descFocus.dispose();
-    upiFocus.dispose();
-    upiIdController.dispose();
     super.dispose();
   }
 }

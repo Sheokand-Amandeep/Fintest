@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-
 import 'search_screen.dart';
 import '../../core/settings_controller.dart';
 
@@ -39,15 +38,30 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
           if (activeTab == 'PNL') {
             final now = DateTime.now();
             final pnlMonth = settingsController.pnlMonth;
-            
-            final bool isCurrentMonth = pnlMonth.month == now.month && pnlMonth.year == now.year;
-            
+
+            final bool isCurrentMonth =
+                pnlMonth.month == now.month && pnlMonth.year == now.year;
+
             if (!isCurrentMonth) {
-              final monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+              final monthNames = [
+                "Jan",
+                "Feb",
+                "Mar",
+                "Apr",
+                "May",
+                "Jun",
+                "Jul",
+                "Aug",
+                "Sep",
+                "Oct",
+                "Nov",
+                "Dec",
+              ];
               final monthStr = monthNames[pnlMonth.month - 1];
-              
+
               if (pnlMonth.year != now.year) {
-                displayTab += " ($monthStr ${pnlMonth.year.toString().substring(2)})";
+                displayTab +=
+                    " ($monthStr ${pnlMonth.year.toString().substring(2)})";
               } else {
                 displayTab += " ($monthStr)";
               }
@@ -56,8 +70,22 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
             final now = DateTime.now();
             final balanceDate = settingsController.balanceDate;
             if (!DateUtils.isSameDay(balanceDate, now)) {
-              final monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-              displayTab = "${balanceDate.day} ${monthNames[balanceDate.month - 1]}";
+              final monthNames = [
+                "Jan",
+                "Feb",
+                "Mar",
+                "Apr",
+                "May",
+                "Jun",
+                "Jul",
+                "Aug",
+                "Sep",
+                "Oct",
+                "Nov",
+                "Dec",
+              ];
+              displayTab =
+                  "${balanceDate.day} ${monthNames[balanceDate.month - 1]}";
             }
           }
 

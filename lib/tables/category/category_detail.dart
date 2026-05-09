@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'category_controller.dart';
 import 'category_model.dart';
+import 'category_balance_scope.dart';
 import '../type/type_model.dart';
 import '../transactions/transactions_controller.dart';
 import '../transactions/transactions_form.dart';
@@ -8,17 +9,18 @@ import 'category_transactions.dart';
 import '../transactions/transaction_list_view.dart';
 import '../../core/utils.dart';
 import '../../core/settings_controller.dart';
-import '../../screens/upi_scanner_screen.dart';
 import '../type/type_detail.dart';
 
 class CategoryDetail extends StatefulWidget {
   final CategoryModel category;
   final SettingsController settingsController;
+  final CategoryBalanceScope? balanceScope;
 
   const CategoryDetail({
     super.key,
     required this.category,
     required this.settingsController,
+    this.balanceScope,
   });
 
   @override
@@ -26,63 +28,28 @@ class CategoryDetail extends StatefulWidget {
 }
 
 class _CategoryDetailState extends State<CategoryDetail> {
-  Future<void> _upiScanId() async {
-    final result = await Navigator.push<String>(
-      context,
-      MaterialPageRoute(builder: (context) => const UpiScannerScreen()),
-    );
+  CategoryBalanceScope get _scope =>
+      widget.balanceScope ?? const CategoryBalanceScope.allTime();
 
-    if (result == null) return;
-
-    final upiId = _extractUpiId(result);
-
-    if (upiId == null) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Invalid UPI QR")));
-      return;
+  Future<double> _getBalance() {
+    final categoryId = widget.category.id!;
+    switch (_scope.type) {
+      case CategoryBalanceScopeType.month:
+        return CategoryController().getBalanceByMonth(categoryId, _scope.date!);
+      case CategoryBalanceScopeType.upToDate:
+        return CategoryController().getBalanceByDate(categoryId, _scope.date!);
+      case CategoryBalanceScopeType.allTime:
+        return CategoryController().getBalanceById(categoryId);
     }
-
-    await CategoryController().updateUpiIdByCategoryId(
-      widget.category.id!,
-      upiId,
-    );
-
-    setState(() {
-      widget.category.upiId = upiId;
-    });
-
-    if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text("UPI ID saved: $upiId")));
   }
 
-  String? _extractUpiId(String qrData) {
-    if (qrData.isEmpty) return null;
-
-    // Try as URI
-    final uri = Uri.tryParse(qrData);
-    if (uri != null && uri.queryParameters.containsKey('pa')) {
-      return uri.queryParameters['pa'];
-    }
-
-    // Check if it contains 'pa=' manually (sometimes tryParse fails on upi://)
-    if (qrData.contains('pa=')) {
-      final regExp = RegExp(r'pa=([^&]+)');
-      final match = regExp.firstMatch(qrData);
-      if (match != null) {
-        return match.group(1);
-      }
-    }
-
-    // If it's just a UPI ID (contains @)
-    if (qrData.contains('@')) {
-      return qrData.trim();
-    }
-
-    return null;
+  Future<List<Map<String, dynamic>>> _getScopedTransactions() {
+    return TransactionController().getTransactions(
+      category: widget.category.id,
+      getActiveOnly: !widget.settingsController.showHiddenItems,
+      startDate: _scope.startDate,
+      endDate: _scope.endDate,
+    );
   }
 
   @override
@@ -93,280 +60,190 @@ class _CategoryDetailState extends State<CategoryDetail> {
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
-            expandedHeight: 120,
-            pinned: true,
-            leading: const BackButton(color: Colors.white),
-            flexibleSpace: FlexibleSpaceBar(
-              background: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      colorScheme.primary,
-                      colorScheme.primary.withValues(alpha: 0.8),
-                    ],
-                  ),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const SizedBox(height: 48),
-                    Text(
-                      widget.category.name ?? "N/A",
-                      style: TextStyle(
-                        fontFamily: 'Outfit',
-                        fontSize: 24,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white.withValues(alpha: 0.9),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (widget.category.upiId == "" &&
-                        widget.category.type?.upi == true)
-                      ElevatedButton.icon(
-                        onPressed: _upiScanId,
-                        icon: const Icon(
-                          Icons.qr_code_scanner_rounded,
-                          size: 18,
-                        ),
-                        label: Text(
-                          widget.category.upiId == ""
-                              ? "SCAN UPI QR"
-                              : "UPDATE UPI ID",
-                          style: const TextStyle(
-                            fontFamily: 'Outfit',
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white.withValues(alpha: 0.2),
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                    if (!(widget.category.upiId == "" ||
-                        widget.category.upiId == null))
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          widget.category.upiId!,
-                          style: TextStyle(
-                            fontFamily: 'Outfit',
-                            fontSize: 12,
-                            color: Colors.white.withValues(alpha: 0.7),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+            title: Text(
+              widget.category.name ?? "N/A",
+              style: const TextStyle(
+                fontFamily: 'Outfit',
+                fontWeight: FontWeight.bold,
               ),
             ),
+            elevation: 0,
           ),
           SliverToBoxAdapter(
-            child: Transform.translate(
-              offset: const Offset(0, -24),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  children: [
-                    const SizedBox(height: 12),
-                    Card(
-                      elevation: 8,
-                      shadowColor: Colors.black12,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceAround,
-                              children: [
-                                InkWell(
-                                  onTap: () {
-                                    if (widget.category.type != null) {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => TypeDetail(
-                                            type: widget.category.type!,
-                                            settingsController:
-                                                widget.settingsController,
-                                          ),
-                                        ),
-                                      ).then((_) {
-                                        if (mounted) setState(() {});
-                                      });
-                                    }
-                                  },
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12.0,
-                                      vertical: 8.0,
-                                    ),
-                                    child: _buildQuickStat(
-                                      context,
-                                      Icons.type_specimen_rounded,
-                                      "Type",
-                                      widget.category.type?.name
-                                              ?.toUpperCase() ??
-                                          "N/A",
-                                      isLink: widget.category.type != null,
-                                    ),
-                                  ),
-                                ),
-                                Container(
-                                  width: 1,
-                                  height: 30,
-                                  color: Colors.grey[200],
-                                ),
-                                FutureBuilder<double>(
-                                  future: (widget.category.type?.behaviour == TypeBehaviour.debtor || widget.category.type?.behaviour == TypeBehaviour.creditor)
-                                      ? CategoryController().getBalanceByMonth(widget.category.id!, widget.settingsController.pnlMonth)
-                                      : CategoryController().getBalanceById(widget.category.id!),
-                                  builder: (context, snapshot) {
-                                    final displayBalance = snapshot.data ?? 0.0;
-                                    return _buildQuickStat(
-                                      context,
-                                      Icons.account_balance_rounded,
-                                      "Balance",
-                                      "₹${CurrencyFormatter.format(displayBalance)}",
-                                    );
-                                  },
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                children: [
+                  const SizedBox(height: 12),
+                  Card(
+                    elevation: 8,
+                    shadowColor: Colors.black12,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
                     ),
-                    const SizedBox(height: 12),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                "Recent Activities",
-                                style: TextStyle(
-                                  fontFamily: 'Outfit',
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                          Row(
-                            children: [
-                              _buildActionButton(
-                                context,
-                                icon: Icons.playlist_add_check_rounded,
-                                color: Colors.blue,
-                                tooltip: "Activate All Transactions",
-                                onTap: () async {
-                                  final confirmed = await showDialog<bool>(
-                                    context: context,
-                                    builder: (context) => AlertDialog(
-                                      title: const Text("Bulk Activate"),
-                                      content: const Text(
-                                        "Activate all transactions for this category?",
-                                      ),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(context, false),
-                                          child: const Text("Cancel"),
-                                        ),
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(context, true),
-                                          child: const Text("Activate"),
-                                        ),
-                                      ],
+                          InkWell(
+                            onTap: () {
+                              if (widget.category.type != null) {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => TypeDetail(
+                                      type: widget.category.type!,
+                                      settingsController:
+                                          widget.settingsController,
                                     ),
-                                  );
-                                  if (confirmed == true) {
-                                    await TransactionController()
-                                        .activateAllTransactionsForCategory(
-                                          widget.category.id!,
-                                        );
-                                    if (mounted) setState(() {});
-                                  }
-                                },
+                                  ),
+                                ).then((_) {
+                                  if (mounted) setState(() {});
+                                });
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(8),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12.0,
+                                vertical: 8.0,
                               ),
-                              const SizedBox(width: 8),
-                              if (widget.category.type?.behaviour ==
-                                  TypeBehaviour.creditor)
-                                _buildActionButton(
-                                  context,
-                                  icon: Icons.add_rounded,
-                                  color: Colors.green,
-                                  tooltip: "Add Income (+)",
-                                  onTap: () => _openTransactionForm(
-                                    context,
-                                    isTo: false,
-                                  ),
-                                )
-                              else if (widget.category.type?.behaviour ==
-                                  TypeBehaviour.debtor)
-                                _buildActionButton(
-                                  context,
-                                  icon: Icons.add_rounded,
-                                  color: Colors.green,
-                                  tooltip: "Add Expense (+)",
-                                  onTap: () =>
-                                      _openTransactionForm(context, isTo: true),
-                                )
-                              else ...[
-                                _buildActionButton(
-                                  context,
-                                  icon: Icons.add_rounded,
-                                  color: Colors.green,
-                                  tooltip: "Add To (+)",
-                                  onTap: () =>
-                                      _openTransactionForm(context, isTo: true),
-                                ),
-                                const SizedBox(width: 8),
-                                _buildActionButton(
-                                  context,
-                                  icon: Icons.remove_rounded,
-                                  color: Colors.red,
-                                  tooltip: "Add From (-)",
-                                  onTap: () => _openTransactionForm(
-                                    context,
-                                    isTo: false,
-                                  ),
-                                ),
-                              ],
-                            ],
+                              child: _buildQuickStat(
+                                context,
+                                Icons.type_specimen_rounded,
+                                "Type",
+                                widget.category.type?.name?.toUpperCase() ??
+                                    "N/A",
+                                isLink: widget.category.type != null,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            width: 1,
+                            height: 30,
+                            color: Colors.grey[200],
+                          ),
+                          FutureBuilder<double>(
+                            future: _getBalance(),
+                            builder: (context, snapshot) {
+                              final displayBalance = snapshot.data ?? 0.0;
+                              return _buildQuickStat(
+                                context,
+                                Icons.account_balance_rounded,
+                                "Balance",
+                                "\u20B9${CurrencyFormatter.format(displayBalance)}",
+                                note: _scope.label,
+                              );
+                            },
                           ),
                         ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          "Recent Activities",
+                          style: TextStyle(
+                            fontFamily: 'Outfit',
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            _buildActionButton(
+                              context,
+                              icon: Icons.playlist_add_check_rounded,
+                              color: Colors.blue,
+                              tooltip: "Activate All Transactions",
+                              onTap: () async {
+                                final confirmed = await showDialog<bool>(
+                                  context: context,
+                                  builder: (context) => AlertDialog(
+                                    title: const Text("Bulk Activate"),
+                                    content: const Text(
+                                      "Activate all transactions for this category?",
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.pop(context, false),
+                                        child: const Text("Cancel"),
+                                      ),
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.pop(context, true),
+                                        child: const Text("Activate"),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (confirmed == true) {
+                                  await TransactionController()
+                                      .activateAllTransactionsForCategory(
+                                        widget.category.id!,
+                                      );
+                                  if (mounted) setState(() {});
+                                }
+                              },
+                            ),
+                            const SizedBox(width: 8),
+                            if (widget.category.type?.behaviour ==
+                                TypeBehaviour.creditor)
+                              _buildActionButton(
+                                context,
+                                icon: Icons.add_rounded,
+                                color: Colors.green,
+                                tooltip: "Add Income (+)",
+                                onTap: () =>
+                                    _openTransactionForm(context, isTo: false),
+                              )
+                            else if (widget.category.type?.behaviour ==
+                                TypeBehaviour.debtor)
+                              _buildActionButton(
+                                context,
+                                icon: Icons.add_rounded,
+                                color: Colors.green,
+                                tooltip: "Add Expense (+)",
+                                onTap: () =>
+                                    _openTransactionForm(context, isTo: true),
+                              )
+                            else ...[
+                              _buildActionButton(
+                                context,
+                                icon: Icons.add_rounded,
+                                color: Colors.green,
+                                tooltip: "Add To (+)",
+                                onTap: () =>
+                                    _openTransactionForm(context, isTo: true),
+                              ),
+                              const SizedBox(width: 8),
+                              _buildActionButton(
+                                context,
+                                icon: Icons.remove_rounded,
+                                color: Colors.red,
+                                tooltip: "Add From (-)",
+                                onTap: () =>
+                                    _openTransactionForm(context, isTo: false),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
           FutureBuilder<List<Map<String, dynamic>>>(
-            future: TransactionController().getTransactions(
-              category: widget.category.id,
-              getActiveOnly: false,
-            ),
+            future: _getScopedTransactions(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const SliverToBoxAdapter(
@@ -393,10 +270,7 @@ class _CategoryDetailState extends State<CategoryDetail> {
           ),
           SliverToBoxAdapter(
             child: FutureBuilder<List<Map<String, dynamic>>>(
-              future: TransactionController().getTransactions(
-                category: widget.category.id,
-                getActiveOnly: false,
-              ),
+              future: _getScopedTransactions(),
               builder: (context, snapshot) {
                 if (snapshot.hasData && snapshot.data!.length > 5) {
                   return Padding(
@@ -409,6 +283,7 @@ class _CategoryDetailState extends State<CategoryDetail> {
                             builder: (context) => CategoryTransactions(
                               category: widget.category,
                               settingsController: widget.settingsController,
+                              balanceScope: _scope,
                             ),
                           ),
                         );
@@ -457,6 +332,7 @@ class _CategoryDetailState extends State<CategoryDetail> {
     String label,
     String value, {
     bool isLink = false,
+    String? note,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
     return Column(
@@ -484,6 +360,19 @@ class _CategoryDetailState extends State<CategoryDetail> {
             letterSpacing: 1,
           ),
         ),
+        if (note != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            note,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Outfit',
+              fontSize: 10,
+              color: Colors.grey[500],
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ],
     );
   }

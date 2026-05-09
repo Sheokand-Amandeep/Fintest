@@ -15,12 +15,13 @@ class DatabaseService {
 
   static Future<Database> _initDatabase() async {
     String dbPath = await getDatabasesPath();
-    String path = join(dbPath, 'app_database.db');
+    String path = join(dbPath, 'app_database_v2.db');
 
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -29,13 +30,25 @@ class DatabaseService {
 
   static Future<void> _createIndexes(Database db) async {
     // Transactions: indexed for active + date filtering (used in every balance/PNL query)
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_tx_active ON transactions(isActive)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(date)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_tx_from ON transactions(fromCategoryId)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_tx_to ON transactions(toCategoryId)');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_tx_active ON transactions(isActive)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(date)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_tx_from ON transactions(fromCategoryId)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_tx_to ON transactions(toCategoryId)',
+    );
     // Category: indexed for type and active filtering
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_cat_typeId ON category(typeId)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_cat_active ON category(isActive)');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_cat_typeId ON category(typeId)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_cat_active ON category(isActive)',
+    );
   }
 
   static Future<void> _onCreate(Database db, int version) async {
@@ -45,7 +58,6 @@ class DatabaseService {
         name TEXT UNIQUE,
         behaviour TEXT,
         isMyAccount INTEGER DEFAULT 0,
-        upi INTEGER DEFAULT 0,
         isActive INTEGER DEFAULT 1
       )
     ''');
@@ -56,7 +68,6 @@ class DatabaseService {
         name TEXT UNIQUE,
         typeId INTEGER,
         description TEXT,
-        upiId TEXT,
         isActive INTEGER,
         createdAt TEXT,
         updatedAt TEXT,
@@ -83,4 +94,10 @@ class DatabaseService {
     // Create performance indexes on first install
     await _createIndexes(db);
   }
+
+  static Future<void> _onUpgrade(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {}
 }

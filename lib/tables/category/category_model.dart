@@ -6,7 +6,6 @@ class CategoryModel {
   int? typeId;
   TypeModel? type; // Populated via join or separate query
   String? description;
-  String? upiId;
   bool? isActive;
   DateTime? createdAt;
   DateTime? updatedAt;
@@ -17,7 +16,6 @@ class CategoryModel {
     this.typeId,
     this.type,
     this.description,
-    this.upiId,
     this.isActive = true,
     this.createdAt,
     this.updatedAt,
@@ -30,7 +28,6 @@ class CategoryModel {
       'typeId': typeId ?? type?.id,
 
       'description': description,
-      'upiId': upiId,
       'isActive': isActive == true ? 1 : 0,
       'createdAt': createdAt?.toIso8601String(),
       'updatedAt': updatedAt?.toIso8601String(),
@@ -44,7 +41,6 @@ class CategoryModel {
       typeId: map['typeId'],
       type: map['behaviour'] != null ? TypeModel.fromMap(map) : null,
       description: map['description'],
-      upiId: map['upiId'],
       isActive: map['isActive'] != 0,
       createdAt: map['createdAt'] != null
           ? DateTime.parse(map['createdAt'])

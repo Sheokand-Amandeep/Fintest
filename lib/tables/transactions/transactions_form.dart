@@ -6,7 +6,6 @@ import '../category/category_controller.dart';
 import '../category/category_model.dart';
 import '../category/category_form.dart';
 import '../../core/widgets/searchable_selector.dart';
-import '../../screens/upi_scanner_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/utils.dart';
 
@@ -14,12 +13,16 @@ class TransactionForm extends StatefulWidget {
   final TransactionModel? transaction;
   final int? initialFromCategoryId;
   final int? initialToCategoryId;
+  final double? initialAmount;
+  final String? initialDescription;
 
   const TransactionForm({
     super.key,
     this.transaction,
     this.initialFromCategoryId,
     this.initialToCategoryId,
+    this.initialAmount,
+    this.initialDescription,
   });
 
   static Future<bool?> show(
@@ -27,6 +30,8 @@ class TransactionForm extends StatefulWidget {
     TransactionModel? transaction,
     int? initialFromCategoryId,
     int? initialToCategoryId,
+    double? initialAmount,
+    String? initialDescription,
   }) {
     return showModalBottomSheet<bool>(
       context: context,
@@ -40,6 +45,8 @@ class TransactionForm extends StatefulWidget {
           transaction: transaction,
           initialFromCategoryId: initialFromCategoryId,
           initialToCategoryId: initialToCategoryId,
+          initialAmount: initialAmount,
+          initialDescription: initialDescription,
         ),
       ),
     );
@@ -59,7 +66,7 @@ class _TransactionFormState extends State<TransactionForm> {
   final FocusNode fromFocus = FocusNode();
   final FocusNode toFocus = FocusNode();
   final FocusNode descFocus = FocusNode();
-  
+
   double? _currentFromBalance;
   double? _currentToBalance;
 
@@ -78,8 +85,9 @@ class _TransactionFormState extends State<TransactionForm> {
   bool get isFormValid {
     final amountText = amountController.text.replaceAll(',', '');
     final amount = double.tryParse(amountText) ?? 0.0;
-    
-    bool isValid = amount > 0.005 &&
+
+    bool isValid =
+        amount > 0.005 &&
         selectedFromCategoryId != null &&
         selectedToCategoryId != null &&
         selectedFromCategoryId != selectedToCategoryId;
@@ -87,16 +95,18 @@ class _TransactionFormState extends State<TransactionForm> {
     if (isValid) {
       CategoryModel? fromCat;
       try {
-        fromCat = fromCategories.firstWhere((c) => c.id == selectedFromCategoryId);
+        fromCat = fromCategories.firstWhere(
+          (c) => c.id == selectedFromCategoryId,
+        );
       } catch (_) {}
-      
+
       if (fromCat?.type?.isMyAccount == true && _currentFromBalance != null) {
         if (amount > _currentFromBalance! + 0.005) {
           isValid = false;
         }
       }
     }
-    
+
     return isValid;
   }
 
@@ -105,6 +115,14 @@ class _TransactionFormState extends State<TransactionForm> {
     super.initState();
     _initializeData();
     amountController.addListener(_onAmountChanged);
+    _focusAmountField();
+  }
+
+  void _focusAmountField() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      FocusScope.of(context).requestFocus(amountFocus);
+    });
   }
 
   void _onAmountChanged() {
@@ -168,6 +186,13 @@ class _TransactionFormState extends State<TransactionForm> {
 
     loadFieldOrder();
     loadCategories();
+
+    if (widget.initialAmount != null) {
+      amountController.text = widget.initialAmount!.toString();
+    }
+    if (widget.initialDescription != null) {
+      descriptionController.text = widget.initialDescription!;
+    }
 
     if (isEditing) {
       final t = widget.transaction!;
@@ -246,7 +271,9 @@ class _TransactionFormState extends State<TransactionForm> {
     final suggestionIds = suggestions.map((c) => c.id).toSet();
 
     final categories = isTo ? toCategories : fromCategories;
-    List<CategoryModel> available = categories.where((c) => c.id != otherSelectedId).toList();
+    List<CategoryModel> available = categories
+        .where((c) => c.id != otherSelectedId)
+        .toList();
 
     final amountText = amountController.text.replaceAll(',', '');
     final amount = double.tryParse(amountText) ?? 0.0;
@@ -257,9 +284,17 @@ class _TransactionFormState extends State<TransactionForm> {
       List<CategoryModel> filtered = [];
       for (var cat in available) {
         if (cat.type?.isMyAccount == true) {
-          double bal = await categoryController.getBalanceByDate(cat.id!, selectedDate);
-          if (isEditing && widget.transaction!.fromCategoryId == cat.id && 
-              (widget.transaction!.date!.isBefore(selectedDate) || DateUtils.isSameDay(widget.transaction!.date!, selectedDate))) {
+          double bal = await categoryController.getBalanceByDate(
+            cat.id!,
+            selectedDate,
+          );
+          if (isEditing &&
+              widget.transaction!.fromCategoryId == cat.id &&
+              (widget.transaction!.date!.isBefore(selectedDate) ||
+                  DateUtils.isSameDay(
+                    widget.transaction!.date!,
+                    selectedDate,
+                  ))) {
             bal += widget.transaction!.amount!;
           }
           if (bal >= amount - 0.005) {
@@ -406,138 +441,6 @@ class _TransactionFormState extends State<TransactionForm> {
     }
 
     FocusScope.of(context).requestFocus(descFocus);
-  }
-
-  String? _extractUpiId(String qrData) {
-    if (qrData.toLowerCase().startsWith('upi://')) {
-      final uri = Uri.tryParse(qrData);
-      if (uri != null && uri.queryParameters.containsKey('pa')) {
-        return uri.queryParameters['pa'];
-      }
-      final paMatch = RegExp(r'[?&]pa=([^&]+)').firstMatch(qrData);
-      if (paMatch != null) {
-        return paMatch.group(1);
-      }
-    }
-    if (qrData.contains('@')) {
-      final parts = qrData.split(RegExp(r'\s+'));
-      for (var part in parts) {
-        if (part.contains('@')) return part;
-      }
-    }
-    return null;
-  }
-
-  Future<void> _handleExtraAction() async {
-    if (!isFormValid) return;
-
-    final amountText = amountController.text.replaceAll(',', '');
-    final description = descriptionController.text.trim();
-
-    CategoryModel? toCategory;
-    try {
-      toCategory = toCategories.firstWhere((c) => c.id == selectedToCategoryId);
-    } catch (_) {}
-    if (toCategory == null) return;
-
-    final bool isGeneral = toCategory.type?.behaviour == TypeBehaviour.general;
-    final bool isDebtor = toCategory.type?.behaviour == TypeBehaviour.debtor;
-    final String categoryName = toCategory.name ?? 'Payment';
-
-    if (isGeneral) {
-      final bool hasUpi =
-          toCategory.upiId != null && toCategory.upiId!.isNotEmpty;
-
-      if (hasUpi) {
-        // ── General + stored UPI ID: save → launch ──
-        // await transactionController.saveUpiTransaction(
-        //   isEditing: isEditing,
-        //   oldTransaction: widget.transaction,
-        //   amountStr: amountText,
-        //   description: description,
-        //   fromCategoryId: selectedFromCategoryId!,
-        //   toCategory: toCategory,
-        //   date: selectedDate,
-        //   isActive: isActive,
-        // );
-        // if (!mounted) return;
-        // Navigator.pop(context, true);
-        await transactionController.launchUpiUrl(
-          upiId: toCategory.upiId!,
-          amountStr: amountText,
-          description: description,
-          categoryName: categoryName,
-        );
-      } else {
-        // ── General + no UPI ID: scan → save ID to category → save → launch ──
-        final result = await Navigator.push<String>(
-          context,
-          MaterialPageRoute(builder: (context) => const UpiScannerScreen()),
-        );
-        if (!mounted) return;
-        if (result == null || result.isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Invalid QR CODE !!!")),
-          ); //Payment cancelled
-          return;
-        }
-        final scannedId = _extractUpiId(result) ?? result;
-
-        await transactionController.saveUpiTransaction(
-          isEditing: isEditing,
-          oldTransaction: widget.transaction,
-          amountStr: amountText,
-          description: description,
-          fromCategoryId: selectedFromCategoryId!,
-          toCategory: toCategory,
-          date: selectedDate,
-          isActive: isActive,
-          upiIdToSave: scannedId,
-        );
-        if (!mounted) return;
-        Navigator.pop(context, true);
-        await transactionController.launchUpiUrl(
-          upiId: scannedId,
-          amountStr: amountText,
-          description: description,
-          categoryName: categoryName,
-        );
-      }
-    } else if (isDebtor) {
-      // // ── Debtor: save first → scan → launch (don't store UPI ID) ──
-      // await transactionController.saveUpiTransaction(
-      //   isEditing: isEditing,
-      //   oldTransaction: widget.transaction,
-      //   amountStr: amountText,
-      //   description: description,
-      //   fromCategoryId: selectedFromCategoryId!,
-      //   toCategory: toCategory,
-      //   date: selectedDate,
-      //   isActive: isActive,
-      // );
-      // if (!mounted) return;
-      // Navigator.pop(context, true);
-
-      final result = await Navigator.push<String>(
-        context,
-        MaterialPageRoute(builder: (context) => const UpiScannerScreen()),
-      );
-      if (result == null || result.isEmpty) return;
-      final scannedId = _extractUpiId(result) ?? result;
-
-      await transactionController.launchUpiUrl(
-        upiId: scannedId,
-        amountStr: amountText,
-        description: description,
-        categoryName: categoryName,
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("UPI payment not supported for this category type."),
-        ),
-      );
-    }
   }
 
   Future<void> saveTransaction() async {
@@ -716,7 +619,9 @@ class _TransactionFormState extends State<TransactionForm> {
                     child: _buildCategoryItem(
                       context,
                       isTo: !isFromOnLeft,
-                      currentBalance: isFromOnLeft ? _currentFromBalance : _currentToBalance,
+                      currentBalance: isFromOnLeft
+                          ? _currentFromBalance
+                          : _currentToBalance,
                     ),
                   ),
                   GestureDetector(
@@ -775,7 +680,9 @@ class _TransactionFormState extends State<TransactionForm> {
                     child: _buildCategoryItem(
                       context,
                       isTo: isFromOnLeft,
-                      currentBalance: isFromOnLeft ? _currentToBalance : _currentFromBalance,
+                      currentBalance: isFromOnLeft
+                          ? _currentToBalance
+                          : _currentFromBalance,
                     ),
                   ),
                 ],
@@ -820,74 +727,34 @@ class _TransactionFormState extends State<TransactionForm> {
             ),
             const SizedBox(height: 32),
 
-            // Save Button & Extra Action Button
-            Builder(
-              builder: (context) {
-                CategoryModel? fromCat;
-                try {
-                  fromCat = fromCategories.firstWhere(
-                    (c) => c.id == selectedFromCategoryId,
-                  );
-                } catch (_) {}
-                final bool showQrButton = fromCat?.type?.isMyAccount == true;
-
-                return Row(
-                  children: [
-                    Expanded(
-                      child: SizedBox(
-                        height: 56,
-                        child: ElevatedButton(
-                          onPressed: isFormValid ? saveTransaction : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: colorScheme.primary,
-                            foregroundColor: colorScheme.onPrimary,
-                            disabledBackgroundColor: colorScheme.onSurface
-                                .withValues(alpha: 0.12),
-                            disabledForegroundColor: colorScheme.onSurface
-                                .withValues(alpha: 0.38),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            elevation: 0,
-                          ),
-                          child: Text(
-                            isEditing
-                                ? "Update Transaction"
-                                : "Save Transaction",
-                            style: const TextStyle(
-                              fontFamily: 'Outfit',
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (showQrButton) ...[
-                      const SizedBox(width: 12),
-                      SizedBox(
-                        width: 56,
-                        height: 56,
-                        child: ElevatedButton(
-                          onPressed: isFormValid ? _handleExtraAction : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: colorScheme.secondaryContainer,
-                            foregroundColor: colorScheme.onSecondaryContainer,
-                            disabledBackgroundColor: colorScheme.onSurface
-                                .withValues(alpha: 0.12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            padding: EdgeInsets.zero,
-                            elevation: 0,
-                          ),
-                          child: const Icon(Icons.qr_code_scanner_rounded),
-                        ),
-                      ),
-                    ],
-                  ],
-                );
-              },
+            SizedBox(
+              height: 56,
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: isFormValid ? saveTransaction : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: colorScheme.primary,
+                  foregroundColor: colorScheme.onPrimary,
+                  disabledBackgroundColor: colorScheme.onSurface.withValues(
+                    alpha: 0.12,
+                  ),
+                  disabledForegroundColor: colorScheme.onSurface.withValues(
+                    alpha: 0.38,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  elevation: 0,
+                ),
+                child: Text(
+                  isEditing ? "Update Transaction" : "Save Transaction",
+                  style: const TextStyle(
+                    fontFamily: 'Outfit',
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
             ),
             const SizedBox(height: 10),
           ],
@@ -1014,7 +881,9 @@ class _TransactionFormState extends State<TransactionForm> {
                 fontFamily: 'Outfit',
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
-                color: shouldShowRed ? colorScheme.error : colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                color: shouldShowRed
+                    ? colorScheme.error
+                    : colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
               ),
             ),
           ],

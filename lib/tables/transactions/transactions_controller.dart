@@ -1,9 +1,4 @@
-import 'dart:io';
 import 'package:sqflite/sqflite.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:android_intent_plus/android_intent.dart';
-
-
 import '../../core/database_service.dart';
 import 'transactions_model.dart';
 import '../category/category_controller.dart';
@@ -58,88 +53,6 @@ class TransactionController {
     );
   }
 
-  /// Save a UPI-related transaction and optionally update the category's UPI ID.
-  /// Returns the saved transaction's ID (or existing ID when editing).
-  Future<int?> saveUpiTransaction({
-    required bool isEditing,
-    required TransactionModel? oldTransaction,
-    required String amountStr,
-    required String description,
-    required int fromCategoryId,
-    required CategoryModel toCategory,
-    required DateTime date,
-    required bool isActive,
-    String?
-    upiIdToSave, // If non-null, saves this UPI ID to the category record
-  }) async {
-    // Optionally persist the UPI ID to the category
-    if (upiIdToSave != null && upiIdToSave.isNotEmpty) {
-      toCategory.upiId = upiIdToSave;
-      await categoryController.updateCategory(toCategory);
-    }
-
-    final transaction = buildTransaction(
-      isEditing: isEditing,
-      oldTransaction: oldTransaction,
-      amountStr: amountStr,
-      description: description,
-      fromCategoryId: fromCategoryId,
-      toCategoryId: toCategory.id,
-      date: date,
-      isActive: isActive,
-    );
-
-    if (isEditing) {
-      await updateTransaction(transaction);
-      return transaction.id;
-    } else {
-      return await insertTransaction(transaction);
-    }
-  }
-
-  /// Build and launch a UPI deep link using a pure URL (no Android intent).
-  /// Uses LaunchMode.externalNonBrowserApplication so the UPI app opens
-  /// as a fully separate task, not overlaid on top of the Flutter app.
-  Future<bool> launchUpiUrl({
-    required String upiId,
-    required String amountStr,
-    required String description,
-    required String categoryName,
-  }) async {
-    final String tn =
-        description.trim().isNotEmpty ? description.trim() : categoryName;
-    final String upiUrlStr =
-        'upi://pay?pa=${Uri.encodeComponent(upiId)}'
-        '&pn=Amandeep'
-        '&tn=${Uri.encodeComponent(tn)}'
-        '&am=$amountStr'
-        '&cu=INR';
-
-    if (Platform.isAndroid) {
-      final AndroidIntent intent = AndroidIntent(
-        action: 'action_view',
-        data: upiUrlStr,
-      );
-      try {
-        await intent.launch();
-        return true;
-      } catch (e) {
-        // Fallback to url_launcher if intent fails
-        final Uri upiUri = Uri.parse(upiUrlStr);
-        return await launchUrl(upiUri, mode: LaunchMode.externalApplication);
-      }
-    } else {
-      final Uri upiUri = Uri.parse(upiUrlStr);
-      try {
-        return await launchUrl(
-          upiUri,
-          mode: LaunchMode.externalNonBrowserApplication,
-        );
-      } catch (_) {
-        return false;
-      }
-    }
-  }
 
   Future<void> saveTransaction({
     required bool isEditing,
@@ -385,7 +298,7 @@ class TransactionController {
         '''
         SELECT 
           c.*, 
-          ty.name as behaviourName, ty.behaviour, ty.isMyAccount, ty.upi,
+          ty.name as behaviourName, ty.behaviour, ty.isMyAccount,
           COUNT(*) as frequency, 
           MAX(t.date) as last_used
         FROM transactions t
@@ -406,7 +319,7 @@ class TransactionController {
       '''
       SELECT 
         c.*, 
-        ty.name as behaviourName, ty.behaviour, ty.isMyAccount, ty.upi,
+        ty.name as behaviourName, ty.behaviour, ty.isMyAccount,
         COUNT(*) as frequency, 
         MAX(t.date) as last_used
       FROM transactions t
