@@ -63,7 +63,7 @@ flavorizr:
     - ios:dummyAssets
     - ios:plist
   flavors:
-    main:
+    prod:
       app:
         name: "Fintracker"
       android:

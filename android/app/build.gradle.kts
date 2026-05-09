@@ -31,7 +31,7 @@ android {
     flavorDimensions += "flavor-type"
 
     productFlavors {
-        create("main") {
+        create("prod") {
             dimension = "flavor-type"
             applicationId = "com.fintracker.app"
             resValue("string", "app_name", "Fintracker")
