@@ -380,13 +380,11 @@ class _CategoryListState extends State<CategoryList> {
                                           Text(
                                             (type.name ?? "UNKNOWN")
                                                 .toUpperCase(),
-                                            style: TextStyle(
-                                              fontFamily: 'Outfit',
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w900,
-                                              letterSpacing: 1.5,
-                                              color: Colors.grey[700],
-                                            ),
+                                            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                                  fontWeight: FontWeight.w900,
+                                                  letterSpacing: 1.5,
+                                                  color: Colors.grey[700],
+                                                ),
                                           ),
                                           if (type.isActive == false) ...[
                                             const SizedBox(width: 8),
@@ -427,12 +425,10 @@ class _CategoryListState extends State<CategoryList> {
                                               );
                                           return Text(
                                             "TOTAL: ₹${CurrencyFormatter.format(displayBalance)}",
-                                            style: TextStyle(
-                                              fontFamily: 'Outfit',
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w900,
-                                              color: behaviorColor,
-                                            ),
+                                            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                                  fontWeight: FontWeight.w900,
+                                                  color: behaviorColor,
+                                                ),
                                           );
                                         },
                                       ),
@@ -518,24 +514,20 @@ class _CategoryListState extends State<CategoryList> {
                               children: [
                                 Text(
                                   "MONTH NET",
-                                  style: TextStyle(
-                                    fontFamily: 'Outfit',
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 1,
-                                    color: Colors.grey[600],
-                                  ),
+                                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 1,
+                                        color: Colors.grey[600],
+                                      ),
                                 ),
                                 Text(
                                   "₹${CurrencyFormatter.format(net)}",
-                                  style: TextStyle(
-                                    fontFamily: 'Outfit',
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w900,
-                                    color: net >= 0
-                                        ? AppColors.green
-                                        : AppColors.red,
-                                  ),
+                                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                        fontWeight: FontWeight.w900,
+                                        color: net >= 0
+                                            ? AppColors.green
+                                            : AppColors.red,
+                                      ),
                                 ),
                               ],
                             ),

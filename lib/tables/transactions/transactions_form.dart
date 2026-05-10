@@ -522,12 +522,10 @@ class _TransactionFormState extends State<TransactionForm> {
               children: [
                 Text(
                   isEditing ? "Edit Transaction" : "New Transaction",
-                  style: TextStyle(
-                    fontFamily: 'Outfit',
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
-                  ),
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.onSurface,
+                      ),
                 ),
                 IconButton(
                   onPressed: () => Navigator.pop(context),
@@ -557,20 +555,15 @@ class _TransactionFormState extends State<TransactionForm> {
                     ),
                     textInputAction: TextInputAction.next,
                     onSubmitted: (_) => _jumpToNextEmptyField(),
-                    style: TextStyle(
-                      fontFamily: 'Outfit',
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                    ),
+                    style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                          color: colorScheme.onSurface,
+                        ),
                     textAlign: TextAlign.start,
                     decoration: InputDecoration(
                       hintText: "0.00",
                       prefixText: "₹ ",
-                      prefixStyle: TextStyle(
+                      prefixStyle: Theme.of(context).textTheme.displayLarge?.copyWith(
                         color: colorScheme.primary,
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
                       ),
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
@@ -748,11 +741,10 @@ class _TransactionFormState extends State<TransactionForm> {
                 ),
                 child: Text(
                   isEditing ? "Update Transaction" : "Save Transaction",
-                  style: const TextStyle(
-                    fontFamily: 'Outfit',
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.onPrimary,
+                      ),
                 ),
               ),
             ),
@@ -791,22 +783,18 @@ class _TransactionFormState extends State<TransactionForm> {
                 children: [
                   Text(
                     label,
-                    style: TextStyle(
-                      fontFamily: 'Outfit',
-                      fontSize: 10,
-                      color: colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.7,
-                      ),
-                    ),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.7,
+                          ),
+                        ),
                   ),
                   Text(
                     value,
-                    style: TextStyle(
-                      fontFamily: 'Outfit',
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                    ),
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                        ),
                   ),
                 ],
               ),
@@ -851,12 +839,10 @@ class _TransactionFormState extends State<TransactionForm> {
         children: [
           Text(
             isTo ? "To" : "From",
-            style: TextStyle(
-              fontFamily: 'Outfit',
-              fontSize: 11,
-              color: colorScheme.primary,
-              fontWeight: FontWeight.w500,
-            ),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: colorScheme.primary,
+                  fontWeight: FontWeight.w500,
+                ),
           ),
           const SizedBox(height: 4),
           Text(
@@ -864,27 +850,23 @@ class _TransactionFormState extends State<TransactionForm> {
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Outfit',
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: cat == null
-                  ? colorScheme.onSurfaceVariant.withValues(alpha: 0.5)
-                  : colorScheme.onSurface,
-            ),
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: cat == null
+                      ? colorScheme.onSurfaceVariant.withValues(alpha: 0.5)
+                      : colorScheme.onSurface,
+                ),
           ),
           if (cat != null) ...[
             const SizedBox(height: 4),
             Text(
               "₹${CurrencyFormatter.format(currentBalance ?? 0.0)}",
-              style: TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: shouldShowRed
-                    ? colorScheme.error
-                    : colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-              ),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: shouldShowRed
+                        ? colorScheme.error
+                        : colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                  ),
             ),
           ],
         ],

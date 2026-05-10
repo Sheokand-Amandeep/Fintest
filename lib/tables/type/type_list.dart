@@ -52,20 +52,16 @@ class TypeCard extends StatelessWidget {
                   children: [
                     Text(
                       type.name ?? "UNKNOWN",
-                      style: const TextStyle(
-                        fontFamily: 'Outfit',
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                     ),
                     Text(
                       (type.behaviour?.name ?? "general").toUpperCase(),
-                      style: TextStyle(
-                        fontFamily: 'Outfit',
-                        fontSize: 12,
-                        color: Colors.grey[600],
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: Colors.grey[600],
+                            fontWeight: FontWeight.bold,
+                          ),
                     ),
                   ],
                 ),
@@ -75,12 +71,10 @@ class TypeCard extends StatelessWidget {
                 children: [
                   Text(
                     "₹${CurrencyFormatter.format(balance)}",
-                    style: TextStyle(
-                      fontFamily: 'Outfit',
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: balance >= -0.005 ? Colors.green : Colors.red,
-                    ),
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: balance >= -0.005 ? Colors.green : Colors.red,
+                        ),
                   ),
                   if (type.isActive == false)
                     const Icon(Icons.visibility_off_outlined,
@@ -153,7 +147,10 @@ class _TypeListState extends State<TypeList> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Category Types', style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold)),
+        title: Text('Category Types',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                )),
       ),
       body: FutureBuilder<List<TypeModel>>(
 

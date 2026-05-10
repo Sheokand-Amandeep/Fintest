@@ -1,9 +1,95 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
+  static TextTheme get _textTheme {
+    return const TextTheme(
+      displayLarge: TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: 32,
+        fontWeight: FontWeight.bold,
+        letterSpacing: -1.0,
+      ),
+      displayMedium: TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: 28,
+        fontWeight: FontWeight.bold,
+      ),
+      displaySmall: TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: 24,
+        fontWeight: FontWeight.bold,
+      ),
+      headlineLarge: TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: 24,
+        fontWeight: FontWeight.w600,
+      ),
+      headlineMedium: TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+      ),
+      headlineSmall: TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+      ),
+      titleLarge: TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+      ),
+      titleMedium: TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: 16,
+        fontWeight: FontWeight.w500,
+      ),
+      titleSmall: TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+      ),
+      bodyLarge: TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: 16,
+        fontWeight: FontWeight.normal,
+      ),
+      bodyMedium: TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: 14,
+        fontWeight: FontWeight.normal,
+      ),
+      bodySmall: TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: 12,
+        fontWeight: FontWeight.normal,
+      ),
+      labelLarge: TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+      ),
+      labelMedium: TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+      ),
+      labelSmall: TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: 10,
+        fontWeight: FontWeight.w500,
+      ),
+    );
+  }
+
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Outfit',
+      textTheme: _textTheme.apply(
+        bodyColor: Colors.black87,
+        displayColor: Colors.black87,
+      ),
       colorScheme: ColorScheme.fromSeed(
         seedColor: Colors.teal,
         primary: Colors.teal,
@@ -26,6 +112,7 @@ class AppTheme {
         backgroundColor: Colors.transparent,
         elevation: 0,
         titleTextStyle: TextStyle(
+          fontFamily: 'Outfit',
           color: Colors.black87,
           fontSize: 20,
           fontWeight: FontWeight.bold,
@@ -64,7 +151,11 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          textStyle: const TextStyle(
+            fontFamily: 'Outfit',
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
     );
@@ -73,7 +164,12 @@ class AppTheme {
   static ThemeData get darkTheme {
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Outfit',
       brightness: Brightness.dark,
+      textTheme: _textTheme.apply(
+        bodyColor: Colors.white70,
+        displayColor: Colors.white70,
+      ),
       colorScheme: ColorScheme.fromSeed(
         seedColor: Colors.teal,
         brightness: Brightness.dark,
@@ -97,6 +193,7 @@ class AppTheme {
         backgroundColor: Colors.transparent,
         elevation: 0,
         titleTextStyle: TextStyle(
+          fontFamily: 'Outfit',
           color: Colors.white,
           fontSize: 20,
           fontWeight: FontWeight.bold,
@@ -135,9 +232,14 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          textStyle: const TextStyle(
+            fontFamily: 'Outfit',
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
     );
   }
+
 }

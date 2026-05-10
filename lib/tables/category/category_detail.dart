@@ -62,10 +62,9 @@ class _CategoryDetailState extends State<CategoryDetail> {
           SliverAppBar(
             title: Text(
               widget.category.name ?? "N/A",
-              style: const TextStyle(
-                fontFamily: 'Outfit',
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
             ),
             elevation: 0,
           ),
@@ -149,11 +148,9 @@ class _CategoryDetailState extends State<CategoryDetail> {
                       children: [
                         Text(
                           "Recent Activities",
-                          style: TextStyle(
-                            fontFamily: 'Outfit',
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
                         ),
                         Row(
                           children: [
@@ -304,11 +301,10 @@ class _CategoryDetailState extends State<CategoryDetail> {
                         children: [
                           Text(
                             "VIEW ALL TRANSACTIONS",
-                            style: TextStyle(
-                              fontFamily: 'Outfit',
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1,
-                            ),
+                            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1,
+                                ),
                           ),
                           const SizedBox(width: 8),
                           const Icon(Icons.arrow_forward_rounded, size: 18),
@@ -341,36 +337,30 @@ class _CategoryDetailState extends State<CategoryDetail> {
         const SizedBox(height: 8),
         Text(
           value,
-          style: TextStyle(
-            fontFamily: 'Outfit',
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: isLink ? colorScheme.primary : null,
-            decoration: isLink ? TextDecoration.underline : null,
-            decorationColor: isLink ? colorScheme.primary : null,
-          ),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: isLink ? colorScheme.primary : null,
+                decoration: isLink ? TextDecoration.underline : null,
+                decorationColor: isLink ? colorScheme.primary : null,
+              ),
         ),
         Text(
           label.toUpperCase(),
-          style: TextStyle(
-            fontFamily: 'Outfit',
-            fontSize: 10,
-            color: Colors.grey,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1,
-          ),
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: Colors.grey,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1,
+              ),
         ),
         if (note != null) ...[
           const SizedBox(height: 2),
           Text(
             note,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: 'Outfit',
-              fontSize: 10,
-              color: Colors.grey[500],
-              fontWeight: FontWeight.w600,
-            ),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Colors.grey[500],
+                  fontWeight: FontWeight.w600,
+                ),
           ),
         ],
       ],

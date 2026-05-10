@@ -64,12 +64,10 @@ class _TypeDetailState extends State<TypeDetail> {
                     const SizedBox(height: 48),
                     Text(
                       widget.type.name ?? "Type Detail",
-                      style: TextStyle(
-                        fontFamily: 'Outfit',
-                        fontSize: 24,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white.withValues(alpha: 0.9),
-                      ),
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white.withValues(alpha: 0.9),
+                          ),
                     ),
                   ],
                 ),
@@ -120,13 +118,11 @@ class _TypeDetailState extends State<TypeDetail> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
+                          Text(
                             "Associated Categories",
-                            style: TextStyle(
-                              fontFamily: 'Outfit',
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
                           ),
                           Row(
                             children: [
@@ -267,11 +263,9 @@ class _TypeDetailState extends State<TypeDetail> {
               ),
               Text(
                 value,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'Outfit',
-                ),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
               ),
             ],
           ),
@@ -296,11 +290,10 @@ class _TypeDetailState extends State<TypeDetail> {
             children: [
               Text(
                 label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: Colors.grey,
+                      fontWeight: FontWeight.bold,
+                    ),
               ),
               Switch(
                 value: value,

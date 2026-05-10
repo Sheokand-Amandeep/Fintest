@@ -68,12 +68,10 @@ class CategoryCard extends StatelessWidget {
                           category.name ?? "",
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: 'Outfit',
-                            fontSize: 15, // Prominent Font Size
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.1,
-                          ),
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.1,
+                              ),
                         ),
                       ),
                       Column(
@@ -82,12 +80,10 @@ class CategoryCard extends StatelessWidget {
                         children: [
                           Text(
                             "₹${CurrencyFormatter.format(balance)}",
-                            style: TextStyle(
-                              fontFamily: 'Outfit',
-                              fontSize: 15, // Prominent Font Size
-                              fontWeight: FontWeight.w900,
-                              color: color,
-                            ),
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w900,
+                                  color: color,
+                                ),
                           ),
                           if (category.isActive == false)
                             const Icon(

@@ -77,13 +77,11 @@ class TransactionDetailDialog extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   "Details",
-                  style: TextStyle(
-                    fontFamily: 'Outfit',
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close),
@@ -96,16 +94,15 @@ class TransactionDetailDialog extends StatelessWidget {
             Center(
               child: Text(
                 "₹${CurrencyFormatter.format(amount)}",
-                style: TextStyle(
-                  fontFamily: 'Outfit',
-                  fontSize: 32,
-                  fontWeight: FontWeight.w900,
-                  color: color,
-                ),
+                style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                      fontWeight: FontWeight.w900,
+                      color: color,
+                    ),
               ),
             ),
             const SizedBox(height: 20),
             _buildDetailRow(
+              context,
               Icons.calendar_today,
               // "Date",
               tx['date']?.split('T')[0] ?? "N/A",
@@ -128,6 +125,7 @@ class TransactionDetailDialog extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             _buildDetailRow(
+              context,
               Icons.notes,
               // "Notes",
               tx['description'] ?? "No Notes",
@@ -138,18 +136,16 @@ class TransactionDetailDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildDetailRow(IconData icon, String value) {
+  Widget _buildDetailRow(BuildContext context, IconData icon, String value) {
     return Row(
       children: [
         Icon(icon, size: 20, color: Colors.grey),
         const SizedBox(width: 12),
         Text(
           value,
-          style: const TextStyle(
-            fontFamily: 'Outfit',
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
         ),
       ],
     );
@@ -168,11 +164,9 @@ class TransactionDetailDialog extends StatelessWidget {
         const SizedBox(width: 12),
         Text(
           label,
-          style: const TextStyle(
-            fontFamily: 'Outfit',
-            fontSize: 12,
-            color: Colors.grey,
-          ),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Colors.grey,
+              ),
         ),
         Text(" "),
         GestureDetector(
@@ -181,13 +175,12 @@ class TransactionDetailDialog extends StatelessWidget {
               : null,
           child: Text(
             value,
-            style: TextStyle(
-              fontFamily: 'Outfit',
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: categoryId != null ? Colors.blue : null,
-              decoration: categoryId != null ? TextDecoration.underline : null,
-            ),
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: categoryId != null ? Colors.blue : null,
+                  decoration:
+                      categoryId != null ? TextDecoration.underline : null,
+                ),
           ),
         ),
       ],

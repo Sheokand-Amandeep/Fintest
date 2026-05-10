@@ -154,9 +154,9 @@ class _TypeFormState extends State<TypeForm> {
                 "My Account",
                 style: TextStyle(fontFamily: 'Outfit'),
               ),
-              subtitle: const Text(
+              subtitle: Text(
                 "Enable this if this type represents your own accounts (e.g. Bank, Cash)",
-                style: TextStyle(fontSize: 12),
+                style: Theme.of(context).textTheme.labelSmall,
               ),
               value: isMyAccount,
               onChanged: (value) => setState(() => isMyAccount = value),
@@ -199,11 +199,9 @@ class _TypeFormState extends State<TypeForm> {
             ),
             child: Text(
               isEditing ? "Update Type" : "Create Type",
-              style: const TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
             ),
           ),
         ),

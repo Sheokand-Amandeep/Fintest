@@ -162,11 +162,9 @@ class _TransactionListViewState extends State<TransactionListView> {
             const SizedBox(height: 2),
             Text(
               "No transactions yet",
-              style: TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 18,
-                color: Colors.grey[400],
-              ),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: Colors.grey[400],
+                  ),
             ),
           ],
         ),
@@ -270,22 +268,18 @@ class _MonthHeaderDelegate extends SliverPersistentHeaderDelegate {
           children: [
             Text(
               month.toUpperCase(),
-              style: TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
-                color: Colors.grey[700],
-                letterSpacing: 1.5,
-              ),
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    color: Colors.grey[700],
+                    letterSpacing: 1.5,
+                  ),
             ),
             Text(
               "NET: ${netChange >= 0 ? '+' : ''}\u20B9${CurrencyFormatter.format(netChange)}",
-              style: TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
-                color: netChange >= 0 ? AppColors.green : AppColors.red,
-              ),
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    color: netChange >= 0 ? AppColors.green : AppColors.red,
+                  ),
             ),
           ],
         ),
@@ -428,12 +422,10 @@ class TransactionListItem extends StatelessWidget {
                       ),
                       child: Text(
                         date.day.toString(),
-                        style: TextStyle(
-                          fontFamily: 'Outfit',
-                          fontWeight: FontWeight.w900,
-                          color: color,
-                          fontSize: 12,
-                        ),
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w900,
+                              color: color,
+                            ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -445,12 +437,10 @@ class TransactionListItem extends StatelessWidget {
                             "${tx['fromCategoryName'] ?? 'N/A'} → ${tx['toCategoryName'] ?? 'N/A'}",
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: 'Outfit',
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.grey[800],
-                            ),
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.grey[800],
+                                ),
                           ),
                           if (tx['description'] != null &&
                               tx['description'].toString().isNotEmpty)
@@ -458,11 +448,9 @@ class TransactionListItem extends StatelessWidget {
                               tx['description'],
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: 'Outfit',
-                                fontSize: 10,
-                                color: Colors.grey[500],
-                              ),
+                              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: Colors.grey[500],
+                                  ),
                             ),
                         ],
                       ),
@@ -473,12 +461,10 @@ class TransactionListItem extends StatelessWidget {
                       children: [
                         Text(
                           "₹${CurrencyFormatter.format((tx['amount'] as num).toDouble())}",
-                          style: TextStyle(
-                            fontFamily: 'Outfit',
-                            fontSize: 14,
-                            fontWeight: FontWeight.w900,
-                            color: color,
-                          ),
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w900,
+                                color: color,
+                              ),
                         ),
                         if (transactionModel.isActive == false)
                           const Icon(
