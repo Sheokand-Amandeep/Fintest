@@ -3,6 +3,7 @@ import '../../core/theme_controller.dart';
 import '../../core/settings_controller.dart';
 import '../../core/excel_service.dart';
 import '../../tables/type/type_list.dart';
+import 'app_notes_screen.dart';
 
 class MenuSidebar extends StatelessWidget {
   final ThemeController themeController;
@@ -97,6 +98,20 @@ class MenuSidebar extends StatelessWidget {
                     value: settingsController.showHiddenItems,
                     onChanged: (val) =>
                         settingsController.setShowHiddenItems(val),
+                  ),
+                  _buildMenuItem(
+                    context,
+                    icon: Icons.note_alt_outlined,
+                    title: "App Notes",
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AppNotesScreen(),
+                        ),
+                      );
+                    },
                   ),
                   _buildHeader("Data Management"),
                   _buildMenuItem(

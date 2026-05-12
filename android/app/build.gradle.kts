@@ -7,8 +7,7 @@ plugins {
 
 android {
     namespace = "com.fintracker.app"
-    compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    compileSdk = 36
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -22,10 +21,10 @@ android {
 
     defaultConfig {
         applicationId = "com.fintracker.app"
-        minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
-        versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        minSdk = 24
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0.0"
     }
 
     flavorDimensions += "flavor-type"

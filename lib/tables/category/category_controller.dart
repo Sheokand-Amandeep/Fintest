@@ -31,7 +31,7 @@ class CategoryController {
     final incoming = await db.rawQuery('''
       SELECT toCategoryId as id, SUM(amount) as total
       FROM transactions
-      WHERE toCategoryId IN ($placeholders) AND isActive = 1$dateCondition
+      WHERE toCategoryId IN ($placeholders) AND COALESCE(isActive, 1) = 1$dateCondition
       GROUP BY toCategoryId
     ''', [...categoryIds, ...dateArgs]);
 
@@ -39,7 +39,7 @@ class CategoryController {
     final outgoing = await db.rawQuery('''
       SELECT fromCategoryId as id, SUM(amount) as total
       FROM transactions
-      WHERE fromCategoryId IN ($placeholders) AND isActive = 1$dateCondition
+      WHERE fromCategoryId IN ($placeholders) AND COALESCE(isActive, 1) = 1$dateCondition
       GROUP BY fromCategoryId
     ''', [...categoryIds, ...dateArgs]);
 
@@ -68,9 +68,17 @@ class CategoryController {
       balances[id] = (balances[id] ?? 0.0) - ((row['total'] as num?)?.toDouble() ?? 0.0);
     }
 
-    // Apply behaviour reversal for creditors
+    // Apply behaviour reversal
+    // Income (creditor): Positive balance means more money received.
+    // Expense (debtor): Positive balance means more money spent.
+    // Account (general): Positive balance means more money in.
     balances.forEach((id, balance) {
       if (behaviours[id] == 'creditor') {
+        // Income = Incoming - Outgoing (already positive if received > spent)
+        // No change needed for standard PNL view of Income
+      } else if (behaviours[id] == 'debtor') {
+        // Expense = Outgoing - Incoming. 
+        // Currently balance = Incoming - Outgoing. So we flip it.
         balances[id] = -balance;
       }
     });
@@ -133,12 +141,13 @@ class CategoryController {
 
     final behaviour = categoryData.first['behaviour']?.toString().toLowerCase();
 
+
     /// incoming transactions
     final incoming = await db.rawQuery(
       '''
     SELECT SUM(amount) as total
     FROM transactions
-    WHERE toCategoryId = ? AND isActive = 1
+    WHERE toCategoryId = ? AND COALESCE(isActive, 1) = 1
   ''',
       [categoryId],
     );
@@ -148,7 +157,7 @@ class CategoryController {
       '''
     SELECT SUM(amount) as total
     FROM transactions
-    WHERE fromCategoryId = ? AND isActive = 1
+    WHERE fromCategoryId = ? AND COALESCE(isActive, 1) = 1
   ''',
       [categoryId],
     );
@@ -158,7 +167,7 @@ class CategoryController {
 
     double balance = incomingSum - outgoingSum;
 
-    if (behaviour == 'creditor') {
+    if (behaviour == 'debtor') {
       balance *= -1;
     }
 
@@ -186,7 +195,7 @@ class CategoryController {
       '''
     SELECT SUM(amount) as total
     FROM transactions
-    WHERE toCategoryId = ? AND isActive = 1 AND date <= ?
+    WHERE toCategoryId = ? AND COALESCE(isActive, 1) = 1 AND date <= ?
   ''',
       [categoryId, endOfDate],
     );
@@ -196,7 +205,7 @@ class CategoryController {
       '''
     SELECT SUM(amount) as total
     FROM transactions
-    WHERE fromCategoryId = ? AND isActive = 1 AND date <= ?
+    WHERE fromCategoryId = ? AND COALESCE(isActive, 1) = 1 AND date <= ?
   ''',
       [categoryId, endOfDate],
     );
@@ -206,7 +215,7 @@ class CategoryController {
 
     double balance = incomingSum - outgoingSum;
 
-    if (behaviour == 'creditor') {
+    if (behaviour == 'debtor') {
       balance *= -1;
     }
 
@@ -236,7 +245,7 @@ class CategoryController {
       '''
     SELECT SUM(amount) as total
     FROM transactions
-    WHERE toCategoryId = ? AND isActive = 1 AND date >= ? AND date <= ?
+    WHERE toCategoryId = ? AND COALESCE(isActive, 1) = 1 AND date >= ? AND date <= ?
   ''',
       [categoryId, startOfMonth, endOfMonth],
     );
@@ -246,7 +255,7 @@ class CategoryController {
       '''
     SELECT SUM(amount) as total
     FROM transactions
-    WHERE fromCategoryId = ? AND isActive = 1 AND date >= ? AND date <= ?
+    WHERE fromCategoryId = ? AND COALESCE(isActive, 1) = 1 AND date >= ? AND date <= ?
   ''',
       [categoryId, startOfMonth, endOfMonth],
     );
@@ -256,7 +265,7 @@ class CategoryController {
 
     double balance = incomingSum - outgoingSum;
 
-    if (behaviour == 'creditor') {
+    if (behaviour == 'debtor') {
       balance *= -1;
     }
 
@@ -286,7 +295,7 @@ class CategoryController {
       FROM transactions t
       JOIN category c ON t.toCategoryId = c.id
       JOIN type ty ON c.typeId = ty.id
-      WHERE LOWER(ty.behaviour) = ? AND t.isActive = 1$dateCondition
+      WHERE LOWER(ty.behaviour) = ? AND COALESCE(t.isActive, 1) = 1$dateCondition
     ''', [bhvStr, ...dateArgs]);
     final incomingTotal = (incomingResult.first['total'] as num?)?.toDouble() ?? 0.0;
 
@@ -296,13 +305,13 @@ class CategoryController {
       FROM transactions t
       JOIN category c ON t.fromCategoryId = c.id
       JOIN type ty ON c.typeId = ty.id
-      WHERE LOWER(ty.behaviour) = ? AND t.isActive = 1$dateCondition
+      WHERE LOWER(ty.behaviour) = ? AND COALESCE(t.isActive, 1) = 1$dateCondition
     ''', [bhvStr, ...dateArgs]);
     final outgoingTotal = (outgoingResult.first['total'] as num?)?.toDouble() ?? 0.0;
 
     double balance = incomingTotal - outgoingTotal;
     
-    if (bhvStr == 'creditor') {
+    if (bhvStr == 'debtor') {
       balance *= -1;
     }
     
@@ -334,7 +343,7 @@ class CategoryController {
       SELECT IFNULL(SUM(t.amount), 0) as total
       FROM transactions t
       JOIN category c ON t.toCategoryId = c.id
-      WHERE c.typeId = ? AND t.isActive = 1$dateCondition
+      WHERE c.typeId = ? AND COALESCE(t.isActive, 1) = 1$dateCondition
     ''', [typeId, ...dateArgs]);
     final incomingTotal = (incomingResult.first['total'] as num?)?.toDouble() ?? 0.0;
 
@@ -343,13 +352,13 @@ class CategoryController {
       SELECT IFNULL(SUM(t.amount), 0) as total
       FROM transactions t
       JOIN category c ON t.fromCategoryId = c.id
-      WHERE c.typeId = ? AND t.isActive = 1$dateCondition
+      WHERE c.typeId = ? AND COALESCE(t.isActive, 1) = 1$dateCondition
     ''', [typeId, ...dateArgs]);
     final outgoingTotal = (outgoingResult.first['total'] as num?)?.toDouble() ?? 0.0;
 
     double balance = incomingTotal - outgoingTotal;
     
-    if (behaviour == 'creditor') {
+    if (behaviour == 'debtor') {
       balance *= -1;
     }
     
@@ -386,9 +395,9 @@ class CategoryController {
 
     /// Active filter (cascading — includes type and category chain)
     if (getActiveOnly) {
-      conditions.add('c.isActive = ?');
+      conditions.add('COALESCE(c.isActive, 1) = ?');
       args.add(1);
-      conditions.add('t.isActive = ?');
+      conditions.add('COALESCE(t.isActive, 1) = ?');
       args.add(1);
     }
 

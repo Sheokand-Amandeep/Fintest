@@ -162,9 +162,9 @@ class _TransactionListViewState extends State<TransactionListView> {
             const SizedBox(height: 2),
             Text(
               "No transactions yet",
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: Colors.grey[400],
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(color: Colors.grey[400]),
             ),
           ],
         ),
@@ -192,30 +192,31 @@ class _TransactionListViewState extends State<TransactionListView> {
       final netChange = _netChanges[key] ?? 0.0;
 
       slivers.add(
-        SliverPersistentHeader(
-          pinned: true,
-          delegate: _MonthHeaderDelegate(
-            month: key,
-            netChange: netChange,
-            colorScheme: colorScheme,
-          ),
-        ),
-      );
-
-      slivers.add(
-        SliverList(
-          delegate: SliverChildBuilderDelegate((context, index) {
-            final tx = groupTransactions[index];
-            return TransactionListItem(
-              tx: tx,
-              settingsController: widget.settingsController,
-              focusCategoryId: widget.focusCategoryId,
-              onRefresh: widget.onRefresh,
-              onDelete: (id) => _showDeleteDialog(id),
-              onToggleActive: (transaction) =>
-                  _toggleTransactionActive(transaction),
-            );
-          }, childCount: groupTransactions.length),
+        SliverMainAxisGroup(
+          slivers: [
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _MonthHeaderDelegate(
+                month: key,
+                netChange: netChange,
+                colorScheme: colorScheme,
+              ),
+            ),
+            SliverList(
+              delegate: SliverChildBuilderDelegate((context, index) {
+                final tx = groupTransactions[index];
+                return TransactionListItem(
+                  tx: tx,
+                  settingsController: widget.settingsController,
+                  focusCategoryId: widget.focusCategoryId,
+                  onRefresh: widget.onRefresh,
+                  onDelete: (id) => _showDeleteDialog(id),
+                  onToggleActive: (transaction) =>
+                      _toggleTransactionActive(transaction),
+                );
+              }, childCount: groupTransactions.length),
+            ),
+          ],
         ),
       );
     }
@@ -269,17 +270,19 @@ class _MonthHeaderDelegate extends SliverPersistentHeaderDelegate {
             Text(
               month.toUpperCase(),
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    color: Colors.grey[700],
-                    letterSpacing: 1.5,
-                  ),
+                fontWeight: FontWeight.w900,
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.6),
+                letterSpacing: 1.5,
+              ),
             ),
             Text(
               "NET: ${netChange >= 0 ? '+' : ''}\u20B9${CurrencyFormatter.format(netChange)}",
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    color: netChange >= 0 ? AppColors.green : AppColors.red,
-                  ),
+                fontWeight: FontWeight.w900,
+                color: netChange >= 0 ? AppColors.green : AppColors.red,
+              ),
             ),
           ],
         ),
@@ -422,7 +425,8 @@ class TransactionListItem extends StatelessWidget {
                       ),
                       child: Text(
                         date.day.toString(),
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
                               fontWeight: FontWeight.w900,
                               color: color,
                             ),
@@ -437,10 +441,8 @@ class TransactionListItem extends StatelessWidget {
                             "${tx['fromCategoryName'] ?? 'N/A'} → ${tx['toCategoryName'] ?? 'N/A'}",
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.grey[800],
-                                ),
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           if (tx['description'] != null &&
                               tx['description'].toString().isNotEmpty)
@@ -448,8 +450,12 @@ class TransactionListItem extends StatelessWidget {
                               tx['description'],
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    color: Colors.grey[500],
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withValues(alpha: 0.5),
                                   ),
                             ),
                         ],
@@ -461,7 +467,8 @@ class TransactionListItem extends StatelessWidget {
                       children: [
                         Text(
                           "₹${CurrencyFormatter.format((tx['amount'] as num).toDouble())}",
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
                                 fontWeight: FontWeight.w900,
                                 color: color,
                               ),

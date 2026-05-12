@@ -120,15 +120,15 @@ class TransactionController {
 
     /// Active filter (cascading — includes type and category chain)
     if (getActiveOnly) {
-      conditions.add('t.isActive = ?');
+      conditions.add('COALESCE(t.isActive, 1) = ?');
       args.add(1);
-      conditions.add('fc.isActive = ?');
+      conditions.add('COALESCE(fc.isActive, 1) = ?');
       args.add(1);
-      conditions.add('tc.isActive = ?');
+      conditions.add('COALESCE(tc.isActive, 1) = ?');
       args.add(1);
-      conditions.add('ft.isActive = ?');
+      conditions.add('COALESCE(ft.isActive, 1) = ?');
       args.add(1);
-      conditions.add('tt.isActive = ?');
+      conditions.add('COALESCE(tt.isActive, 1) = ?');
       args.add(1);
     }
 
@@ -214,7 +214,7 @@ class TransactionController {
 
     if (getActiveOnly) {
       whereClause +=
-          " AND t.isActive = 1 AND fc.isActive = 1 AND tc.isActive = 1 AND ft.isActive = 1 AND tt.isActive = 1";
+          " AND COALESCE(t.isActive, 1) = 1 AND COALESCE(fc.isActive, 1) = 1 AND COALESCE(tc.isActive, 1) = 1 AND COALESCE(ft.isActive, 1) = 1 AND COALESCE(tt.isActive, 1) = 1";
     }
 
     return await db.rawQuery('''

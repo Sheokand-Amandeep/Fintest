@@ -48,13 +48,14 @@ class CurrencyFormatter {
 
 class AppColors {
   // Brand colors
-  static const Color primary = Colors.blue;
-  static const Color total = Colors.blueAccent;
+  static const Color primary = Color(0xFF0F766E);   // Deep Teal
+  static const Color accent = Color(0xFFD97706);    // Rich Amber
+  static const Color total = Color(0xFF0F766E);
 
   // Semantic financial colors
-  static const Color green = Color(0xFF2E7D32); // Material Green 800
-  static const Color red = Color(0xFFC62828);   // Material Red 800
-  static const Color grey = Color(0xFF616161);  // Material Grey 700
+  static const Color green = Color(0xFF059669);    // Emerald Green
+  static const Color red = Color(0xFFDC2626);      // Vibrant Red
+  static const Color grey = Color(0xFF64748B);     // Slate Grey
 }
 
 class AppStyles {

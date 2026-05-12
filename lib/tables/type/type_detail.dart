@@ -5,7 +5,7 @@ import '../category/category_controller.dart';
 import '../category/category_list_view.dart';
 import '../category/category_form.dart';
 import '../../core/settings_controller.dart';
-import 'type_controller.dart';
+import '../../core/utils.dart';
 
 class TypeDetail extends StatefulWidget {
   final TypeModel type;
@@ -35,6 +35,10 @@ class _TypeDetailState extends State<TypeDetail> {
     return {'categories': categories, 'balances': balances};
   }
 
+  Future<double> _getBalance() {
+    return categoryController.getBalanceByType(widget.type.id!);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -43,154 +47,139 @@ class _TypeDetailState extends State<TypeDetail> {
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
-            expandedHeight: 120,
-            pinned: true,
-            leading: const BackButton(color: Colors.white),
-            flexibleSpace: FlexibleSpaceBar(
-              background: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      colorScheme.primary,
-                      colorScheme.primary.withValues(alpha: 0.8),
-                    ],
-                  ),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const SizedBox(height: 48),
-                    Text(
-                      widget.type.name ?? "Type Detail",
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white.withValues(alpha: 0.9),
-                          ),
-                    ),
-                  ],
-                ),
-              ),
+            title: Text(
+              widget.type.name ?? "N/A",
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
             ),
+            elevation: 0,
           ),
           SliverToBoxAdapter(
-            child: Transform.translate(
-              offset: const Offset(0, -24),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  children: [
-                    const SizedBox(height: 12),
-                    Card(
-                      elevation: 8,
-                      shadowColor: Colors.black12,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          children: [
-                            _buildDetailRow(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                children: [
+                  const SizedBox(height: 12),
+                  Card(
+                    elevation: 8,
+                    shadowColor: Colors.black12,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          Expanded(
+                            child: _buildQuickStat(
+                              context,
                               Icons.psychology_outlined,
                               "Behaviour",
                               widget.type.behaviour?.name.toUpperCase() ??
                                   "N/A",
                             ),
-                            const Divider(height: 24),
-                            _buildToggleRow(
-                              Icons.account_balance_wallet_outlined,
-                              "My Account",
-                              widget.type.isMyAccount ?? false,
-                              (val) async {
-                                setState(() => widget.type.isMyAccount = val);
-                                await TypeController().updateType(widget.type);
+                          ),
+                          Container(
+                            width: 1,
+                            height: 30,
+                            color: colorScheme.onSurface.withValues(alpha: 0.1),
+                          ),
+                          Expanded(
+                            child: FutureBuilder<double>(
+                              future: _getBalance(),
+                              builder: (context, snapshot) {
+                                final displayBalance = snapshot.data ?? 0.0;
+                                return _buildQuickStat(
+                                  context,
+                                  Icons.account_balance_rounded,
+                                  "Balance of Type",
+                                  "\u20B9${CurrencyFormatter.format(displayBalance)}",
+                                );
                               },
                             ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            "Associated Categories",
-                            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                          ),
-                          Row(
-                            children: [
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.add_rounded,
-                                  color: Colors.green,
-                                ),
-                                tooltip: "Add Category",
-                                onPressed: () async {
-                                  final result =
-                                      await Navigator.push<CategoryModel>(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => CategoryForm(
-                                            initialType: widget.type,
-                                          ),
-                                        ),
-                                      );
-                                  if (result != null && mounted) {
-                                    setState(() {});
-                                  }
-                                },
-                              ),
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.playlist_add_check_rounded,
-                                  color: Colors.blue,
-                                ),
-                                onPressed: () async {
-                                  final confirmed = await showDialog<bool>(
-                                    context: context,
-                                    builder: (context) => AlertDialog(
-                                      title: const Text("Bulk Activate"),
-                                      content: const Text(
-                                        "Activate all categories for this type?",
-                                      ),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(context, false),
-                                          child: const Text("Cancel"),
-                                        ),
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(context, true),
-                                          child: const Text("Activate"),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                  if (confirmed == true) {
-                                    await categoryController
-                                        .activateAllCategoriesForType(
-                                          widget.type.id!,
-                                        );
-                                    if (mounted) setState(() {});
-                                  }
-                                },
-                                tooltip: "Activate All Categories",
-                              ),
-                            ],
                           ),
                         ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          "Associated Categories",
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        Row(
+                          children: [
+                            _buildActionButton(
+                              context,
+                              icon: Icons.playlist_add_check_rounded,
+                              color: Colors.blue,
+                              tooltip: "Activate All Categories",
+                              onTap: () async {
+                                final confirmed = await showDialog<bool>(
+                                  context: context,
+                                  builder: (context) => AlertDialog(
+                                    title: const Text("Bulk Activate"),
+                                    content: const Text(
+                                      "Activate all categories for this type?",
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.pop(context, false),
+                                        child: const Text("Cancel"),
+                                      ),
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.pop(context, true),
+                                        child: const Text("Activate"),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (confirmed == true) {
+                                  await categoryController
+                                      .activateAllCategoriesForType(
+                                        widget.type.id!,
+                                      );
+                                  if (mounted) setState(() {});
+                                }
+                              },
+                            ),
+                            const SizedBox(width: 8),
+                            _buildActionButton(
+                              context,
+                              icon: Icons.add_rounded,
+                              color: Colors.green,
+                              tooltip: "Add Category",
+                              onTap: () async {
+                                final result =
+                                    await Navigator.push<CategoryModel>(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => CategoryForm(
+                                          initialType: widget.type,
+                                        ),
+                                      ),
+                                    );
+                                if (result != null && mounted) {
+                                  setState(() {});
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -244,66 +233,66 @@ class _TypeDetailState extends State<TypeDetail> {
     );
   }
 
-  Widget _buildDetailRow(IconData icon, String label, String value) {
-    return Row(
+  Widget _buildQuickStat(
+    BuildContext context,
+    IconData icon,
+    String label,
+    String value,
+  ) {
+    return Column(
       children: [
-        Icon(icon, color: Colors.teal),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Text(
-                value,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-              ),
-            ],
+        Icon(
+          icon,
+          size: 20,
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        Text(
+          label.toUpperCase(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurface.withValues(alpha: 0.6),
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildToggleRow(
-    IconData icon,
-    String label,
-    bool value,
-    ValueChanged<bool> onChanged,
-  ) {
-    return Row(
-      children: [
-        Icon(icon, color: Colors.teal),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: Colors.grey,
-                      fontWeight: FontWeight.bold,
-                    ),
-              ),
-              Switch(
-                value: value,
-                onChanged: onChanged,
-                activeThumbColor: Colors.teal,
-              ),
-            ],
+  Widget _buildActionButton(
+    BuildContext context, {
+    required IconData icon,
+    required Color color,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: color.withValues(alpha: 0.2)),
           ),
+          child: Icon(icon, color: color, size: 24),
         ),
-      ],
+      ),
     );
   }
 }

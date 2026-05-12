@@ -43,7 +43,7 @@ class TypeCard extends StatelessWidget {
                   color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.style_outlined, color: Colors.teal),
+                child: Icon(Icons.style_outlined, color: Theme.of(context).colorScheme.primary),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -59,7 +59,7 @@ class TypeCard extends StatelessWidget {
                     Text(
                       (type.behaviour?.name ?? "general").toUpperCase(),
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: Colors.grey[600],
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
                             fontWeight: FontWeight.bold,
                           ),
                     ),
@@ -73,7 +73,7 @@ class TypeCard extends StatelessWidget {
                     "₹${CurrencyFormatter.format(balance)}",
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: balance >= -0.005 ? Colors.green : Colors.red,
+                          color: balance >= -0.005 ? AppColors.green : AppColors.red,
                         ),
                   ),
                   if (type.isActive == false)

@@ -121,7 +121,7 @@ class _CategoryDetailState extends State<CategoryDetail> {
                           Container(
                             width: 1,
                             height: 30,
-                            color: Colors.grey[200],
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1),
                           ),
                           FutureBuilder<double>(
                             future: _getBalance(),
@@ -333,7 +333,7 @@ class _CategoryDetailState extends State<CategoryDetail> {
     final colorScheme = Theme.of(context).colorScheme;
     return Column(
       children: [
-        Icon(icon, size: 20, color: Colors.grey[400]),
+        Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
         const SizedBox(height: 8),
         Text(
           value,
@@ -347,7 +347,7 @@ class _CategoryDetailState extends State<CategoryDetail> {
         Text(
           label.toUpperCase(),
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Colors.grey,
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1,
               ),
@@ -358,7 +358,7 @@ class _CategoryDetailState extends State<CategoryDetail> {
             note,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Colors.grey[500],
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4),
                   fontWeight: FontWeight.w600,
                 ),
           ),
