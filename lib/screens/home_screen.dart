@@ -27,11 +27,11 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  String activeTab = "Balance";
+  final ValueNotifier<String> activeTab = ValueNotifier<String>("Balance");
+  final ValueNotifier<DateTime?> startDate = ValueNotifier<DateTime?>(null);
+  final ValueNotifier<DateTime?> endDate = ValueNotifier<DateTime?>(null);
   bool _isOpeningShortcutTransaction = false;
 
-  DateTime? _startDate;
-  DateTime? _endDate;
   List<Map<String, dynamic>> tabs = [
     {"label": "Balance", "icon": Icons.account_balance_wallet_outlined},
     {"label": "PNL", "icon": Icons.analytics_outlined},
@@ -107,33 +107,31 @@ class _HomeScreenState extends State<HomeScreen> {
     String? savedTab = prefs.getString("last_active_tab");
 
     if (savedTab != null) {
-      activeTab = savedTab;
+      activeTab.value = savedTab;
     }
 
-    setState(() {});
+    // No need for setState here since ValueNotifier handles updates
   }
 
   void reorderTabs(int oldIndex, int newIndex) {
-    setState(() {
-      if (newIndex > oldIndex) {
-        newIndex -= 1;
-      }
+    if (newIndex > oldIndex) {
+      newIndex -= 1;
+    }
 
-      final item = tabs.removeAt(oldIndex);
-      tabs.insert(newIndex, item);
-    });
+    final item = tabs.removeAt(oldIndex);
+    tabs.insert(newIndex, item);
     saveCurrentTab();
     saveTabOrder();
   }
 
   Future<void> saveCurrentTab() async {
     final prefs = await SharedPreferences.getInstance();
-    prefs.setString("last_active_tab", activeTab);
+    prefs.setString("last_active_tab", activeTab.value);
   }
 
   Future<void> _pickDateRange(BuildContext context) async {
-    final initialDateRange = _startDate != null && _endDate != null
-        ? DateTimeRange(start: _startDate!, end: _endDate!)
+    final initialDateRange = startDate.value != null && endDate.value != null
+        ? DateTimeRange(start: startDate.value!, end: endDate.value!)
         : null;
     final picked = await showDateRangePicker(
       context: context,
@@ -142,116 +140,139 @@ class _HomeScreenState extends State<HomeScreen> {
       initialDateRange: initialDateRange,
     );
     if (picked != null) {
-      setState(() {
-        _startDate = picked.start;
-        _endDate = picked.end;
-      });
+      startDate.value = picked.start;
+      endDate.value = picked.end;
     }
   }
 
   void _clearDateFilter() {
-    setState(() {
-      _startDate = null;
-      _endDate = null;
-    });
+    startDate.value = null;
+    endDate.value = null;
   }
 
   @override
   Widget build(BuildContext context) {
-    final bool hasDateFilter = _startDate != null || _endDate != null;
-    final List<Widget> extraActions = activeTab == 'Transactions'
-        ? [
-            if (hasDateFilter)
-              IconButton(
-                icon: const Icon(Icons.close, size: 20),
-                onPressed: _clearDateFilter,
-                tooltip: "Clear Date Filter",
-              ),
-            IconButton(
-              icon: Icon(
-                Icons.calendar_month,
-                color: hasDateFilter
-                    ? Theme.of(context).colorScheme.primary
-                    : null,
-              ),
-              onPressed: () => _pickDateRange(context),
-              tooltip: "Filter by Date",
-            ),
-          ]
-        : activeTab == 'Balance'
-        ? [
-            ListenableBuilder(
-              listenable: widget.settingsController,
-              builder: (context, _) {
-                final isToday = DateUtils.isSameDay(
-                  widget.settingsController.balanceDate,
-                  DateTime.now(),
-                );
-                return Row(
-                  children: [
-                    if (!isToday)
-                      IconButton(
-                        icon: const Icon(Icons.close, size: 20),
-                        onPressed: () => widget.settingsController
-                            .setBalanceDate(DateTime.now()),
-                        tooltip: "Reset to Today",
-                      ),
-                    IconButton(
-                      icon: Icon(
-                        Icons.calendar_today,
-                        color: !isToday
-                            ? Theme.of(context).colorScheme.primary
-                            : null,
-                      ),
-                      onPressed: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: widget.settingsController.balanceDate,
-                          firstDate: DateTime(2000),
-                          lastDate: DateTime(2100),
-                        );
-                        if (picked != null) {
-                          widget.settingsController.setBalanceDate(picked);
-                        }
-                      },
-                      tooltip: "Select Date",
-                    ),
-                  ],
+    return ValueListenableBuilder<String>(
+      valueListenable: activeTab,
+      builder: (context, currentActiveTab, _) {
+        return ValueListenableBuilder<DateTime?>(
+          valueListenable: startDate,
+          builder: (context, currentStartDate, _) {
+            return ValueListenableBuilder<DateTime?>(
+              valueListenable: endDate,
+              builder: (context, currentEndDate, _) {
+                final bool hasDateFilter =
+                    currentStartDate != null || currentEndDate != null;
+                final List<Widget> extraActions =
+                    currentActiveTab == 'Transactions'
+                    ? [
+                        if (hasDateFilter)
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 20),
+                            onPressed: _clearDateFilter,
+                            tooltip: "Clear Date Filter",
+                          ),
+                        IconButton(
+                          icon: Icon(
+                            Icons.calendar_month,
+                            color: hasDateFilter
+                                ? Theme.of(context).colorScheme.primary
+                                : null,
+                          ),
+                          onPressed: () => _pickDateRange(context),
+                          tooltip: "Filter by Date",
+                        ),
+                      ]
+                    : currentActiveTab == 'Balance'
+                    ? [
+                        ListenableBuilder(
+                          listenable: widget.settingsController,
+                          builder: (context, _) {
+                            final isToday = DateUtils.isSameDay(
+                              widget.settingsController.balanceDate,
+                              DateTime.now(),
+                            );
+                            return Row(
+                              children: [
+                                if (!isToday)
+                                  IconButton(
+                                    icon: const Icon(Icons.close, size: 20),
+                                    onPressed: () => widget.settingsController
+                                        .setBalanceDate(DateTime.now()),
+                                    tooltip: "Reset to Today",
+                                  ),
+                                IconButton(
+                                  icon: Icon(
+                                    Icons.calendar_today,
+                                    color: !isToday
+                                        ? Theme.of(context).colorScheme.primary
+                                        : null,
+                                  ),
+                                  onPressed: () async {
+                                    final picked = await showDatePicker(
+                                      context: context,
+                                      initialDate:
+                                          widget.settingsController.balanceDate,
+                                      firstDate: DateTime(2000),
+                                      lastDate: DateTime(2100),
+                                    );
+                                    if (picked != null) {
+                                      widget.settingsController.setBalanceDate(
+                                        picked,
+                                      );
+                                    }
+                                  },
+                                  tooltip: "Select Date",
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ]
+                    : [];
+
+                return Scaffold(
+                  key: _scaffoldKey,
+                  appBar: CustomAppBar(
+                    onMenuPressed: () =>
+                        _scaffoldKey.currentState?.openDrawer(),
+                    settingsController: widget.settingsController,
+                    activeTab: currentActiveTab,
+                    extraActions: extraActions,
+                  ),
+                  drawer: MenuSidebar(
+                    themeController: widget.themeController,
+                    settingsController: widget.settingsController,
+                  ),
+                  body: HomeBody(
+                    pageName: currentActiveTab,
+                    settingsController: widget.settingsController,
+                    startDate: currentStartDate,
+                    endDate: currentEndDate,
+                  ),
+                  bottomNavigationBar: BottomNavBar(
+                    activeTab: currentActiveTab,
+                    tabs: tabs,
+                    onTap: (index) {
+                      activeTab.value = tabs[index]['label'];
+                      saveCurrentTab();
+                    },
+                    onReorder: reorderTabs,
+                  ),
                 );
               },
-            ),
-          ]
-        : [];
-
-    return Scaffold(
-      key: _scaffoldKey,
-      appBar: CustomAppBar(
-        onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
-        settingsController: widget.settingsController,
-        activeTab: activeTab,
-        extraActions: extraActions,
-      ),
-      drawer: MenuSidebar(
-        themeController: widget.themeController,
-        settingsController: widget.settingsController,
-      ),
-      body: HomeBody(
-        pageName: activeTab,
-        settingsController: widget.settingsController,
-        startDate: _startDate,
-        endDate: _endDate,
-      ),
-      bottomNavigationBar: BottomNavBar(
-        activeTab: activeTab,
-        tabs: tabs,
-        onTap: (index) {
-          setState(() {
-            activeTab = tabs[index]['label'];
-          });
-          saveCurrentTab();
-        },
-        onReorder: reorderTabs,
-      ),
+            );
+          },
+        );
+      },
     );
+  }
+
+  @override
+  void dispose() {
+    activeTab.dispose();
+    startDate.dispose();
+    endDate.dispose();
+    super.dispose();
   }
 }

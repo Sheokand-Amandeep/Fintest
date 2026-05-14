@@ -5,9 +5,16 @@ import '../category/category_controller.dart';
 import '../category/category_model.dart';
 import '../type/type_model.dart';
 
+/// A controller that manages business logic for Transactions.
+/// 
+/// It handles CRUD operations, complex search queries, and logic for 
+/// suggesting likely categories based on user history.
 class TransactionController {
   final CategoryController categoryController = CategoryController();
 
+  /// Validates a transaction's basic properties before saving.
+  /// 
+  /// Returns a [String] error message if validation fails, or [null] if valid.
   String? validateTransaction({
     required String amountStr,
     required int? fromCategoryId,
@@ -30,6 +37,7 @@ class TransactionController {
     return null; // No error
   }
 
+  /// Constructs a [TransactionModel] from raw UI inputs.
   TransactionModel buildTransaction({
     required bool isEditing,
     required TransactionModel? oldTransaction,
@@ -75,6 +83,9 @@ class TransactionController {
     );
   }
 
+  /// Retrieves all distinct months for which there are active transactions.
+  /// 
+  /// Returns a sorted list of [DateTime] objects representing the first of each month.
   Future<List<DateTime>> getActiveTransactionMonths() async {
     final db = await DatabaseService.database;
     final results = await db.rawQuery('''
@@ -106,6 +117,12 @@ class TransactionController {
     return months;
   }
 
+  /// Fetches transactions from the database based on filters.
+  /// 
+  /// [getActiveOnly]: If true, filters out inactive transactions and categories.
+  /// [category]: Optional category ID to filter by.
+  /// [nature]: If filtering by category, specifies if it should be "to", "from", or "any".
+  /// [startDate]/[endDate]: Optional date range filters.
   Future<List<Map<String, dynamic>>> getTransactions({
     bool getActiveOnly = false,
     dynamic category,
@@ -269,6 +286,11 @@ class TransactionController {
     );
   }
 
+  /// Suggests categories for the "To" or "From" fields based on past usage.
+  /// 
+  /// [baseCategoryId]: The ID of the category already selected in the opposite field.
+  /// [suggestsTo]: If true, suggests a "To" category based on the selected "From" category.
+  /// [allowedBehaviours]: Restrict suggestions to specific accounting behaviours.
   Future<List<CategoryModel>> getSuggestedCategories({
     required int? baseCategoryId,
     required bool suggestsTo,

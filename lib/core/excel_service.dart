@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:excel/excel.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
@@ -87,9 +88,9 @@ class ExcelService {
     if (fileBytes != null) {
       final directory = await getTemporaryDirectory();
       final path = '${directory.path}/DatabaseBackup.xlsx';
-      File(path)
-        ..createSync(recursive: true)
-        ..writeAsBytesSync(fileBytes);
+      final file = File(path);
+      await file.create(recursive: true);
+      await file.writeAsBytes(fileBytes);
       await Share.shareXFiles([XFile(path)], text: 'Database Backup');
     }
   }
@@ -101,32 +102,33 @@ class ExcelService {
     );
 
     if (result != null && result.files.single.path != null) {
-      var bytes = File(result.files.single.path!).readAsBytesSync();
-      var excel = Excel.decodeBytes(bytes);
+      final path = result.files.single.path!;
+      final bytes = await File(path).readAsBytes();
+      final parsed = await compute(_parseExcelToRows, bytes);
       final db = await DatabaseService.database;
 
       await db.transaction((txn) async {
         // Import Type
-        var typeSheet = excel.tables['Type'];
-        if (typeSheet != null) {
-          for (var i = 1; i < typeSheet.maxRows; i++) {
-            var row = typeSheet.row(i);
-            if (row.isEmpty || row[0] == null) continue;
-            var id = _parseCell(row[0]);
-            var name = _parseCell(row[1]);
-            var behaviour = _parseCell(row[2]);
-            var isMyAccount = _parseCell(row[3]);
-            var isActive = _parseCell(row[4]);
+        final typeRows = parsed['Type'];
+        if (typeRows != null) {
+          for (var i = 1; i < typeRows.length; i++) {
+            final row = typeRows[i];
+            if (row.isEmpty || row[0] == '') continue;
+            final idStr = row.isNotEmpty ? row[0] : '';
+            final name = row.length > 1 ? row[1] : '';
+            final behaviour = row.length > 2 ? row[2] : '';
+            final isMyAccount = row.length > 3 ? row[3] : '';
+            final isActive = row.length > 4 ? row[4] : '';
 
-            var data = {
-              'id': int.tryParse(id),
+            final data = {
+              'id': int.tryParse(idStr),
               'name': name == '' ? null : name,
               'behaviour': behaviour == '' ? null : behaviour,
               'isMyAccount': int.tryParse(isMyAccount) ?? 0,
               'isActive': int.tryParse(isActive) ?? 1,
             };
 
-            var existing = await txn.query(
+            final existing = await txn.query(
               'type',
               where: 'id = ?',
               whereArgs: [data['id']],
@@ -145,21 +147,21 @@ class ExcelService {
         }
 
         // Import Category
-        var categorySheet = excel.tables['Category'];
-        if (categorySheet != null) {
-          for (var i = 1; i < categorySheet.maxRows; i++) {
-            var row = categorySheet.row(i);
-            if (row.isEmpty || row[0] == null) continue;
-            var id = _parseCell(row[0]);
-            var name = _parseCell(row[1]);
-            var typeId = _parseCell(row[2]);
-            var description = _parseCell(row[3]);
-            var isActive = _parseCell(row[4]);
-            var createdAt = _parseCell(row[5]);
-            var updatedAt = _parseCell(row[6]);
+        final categoryRows = parsed['Category'];
+        if (categoryRows != null) {
+          for (var i = 1; i < categoryRows.length; i++) {
+            final row = categoryRows[i];
+            if (row.isEmpty || row[0] == '') continue;
+            final idStr = row.isNotEmpty ? row[0] : '';
+            final name = row.length > 1 ? row[1] : '';
+            final typeId = row.length > 2 ? row[2] : '';
+            final description = row.length > 3 ? row[3] : '';
+            final isActive = row.length > 4 ? row[4] : '';
+            final createdAt = row.length > 5 ? row[5] : '';
+            final updatedAt = row.length > 6 ? row[6] : '';
 
-            var data = {
-              'id': int.tryParse(id),
+            final data = {
+              'id': int.tryParse(idStr),
               'name': name == '' ? null : name,
               'typeId': int.tryParse(typeId),
               'description': description == '' ? null : description,
@@ -168,7 +170,7 @@ class ExcelService {
               'updatedAt': updatedAt == '' ? null : updatedAt,
             };
 
-            var existing = await txn.query(
+            final existing = await txn.query(
               'category',
               where: 'id = ?',
               whereArgs: [data['id']],
@@ -187,23 +189,23 @@ class ExcelService {
         }
 
         // Import Transactions
-        var txSheet = excel.tables['Transactions'];
-        if (txSheet != null) {
-          for (var i = 1; i < txSheet.maxRows; i++) {
-            var row = txSheet.row(i);
-            if (row.isEmpty || row[0] == null) continue;
-            var id = _parseCell(row[0]);
-            var date = _parseCell(row[1]);
-            var fromCategoryId = _parseCell(row[2]);
-            var amount = _parseCell(row[3]);
-            var toCategoryId = _parseCell(row[4]);
-            var description = _parseCell(row[5]);
-            var isActive = _parseCell(row[6]);
-            var createdAt = _parseCell(row[7]);
-            var updatedAt = _parseCell(row[8]);
+        final txRows = parsed['Transactions'];
+        if (txRows != null) {
+          for (var i = 1; i < txRows.length; i++) {
+            final row = txRows[i];
+            if (row.isEmpty || row[0] == '') continue;
+            final idStr = row.isNotEmpty ? row[0] : '';
+            final date = row.length > 1 ? row[1] : '';
+            final fromCategoryId = row.length > 2 ? row[2] : '';
+            final amount = row.length > 3 ? row[3] : '';
+            final toCategoryId = row.length > 4 ? row[4] : '';
+            final description = row.length > 5 ? row[5] : '';
+            final isActive = row.length > 6 ? row[6] : '';
+            final createdAt = row.length > 7 ? row[7] : '';
+            final updatedAt = row.length > 8 ? row[8] : '';
 
-            var data = {
-              'id': int.tryParse(id),
+            final data = {
+              'id': int.tryParse(idStr),
               'date': date == '' ? null : date,
               'fromCategoryId': int.tryParse(fromCategoryId),
               'amount': double.tryParse(amount) ?? 0.0,
@@ -214,7 +216,7 @@ class ExcelService {
               'updatedAt': updatedAt == '' ? null : updatedAt,
             };
 
-            var existing = await txn.query(
+            final existing = await txn.query(
               'transactions',
               where: 'id = ?',
               whereArgs: [data['id']],
@@ -234,9 +236,25 @@ class ExcelService {
       });
     }
   }
+}
 
-  static String _parseCell(Data? cell) {
-    if (cell == null || cell.value == null) return '';
-    return cell.value.toString();
+// Runs on a background isolate to parse Excel into serializable rows.
+Map<String, List<List<String>>> _parseExcelToRows(Uint8List bytes) {
+  final excel = Excel.decodeBytes(bytes);
+  final Map<String, List<List<String>>> parsed = {};
+  for (final tableName in excel.tables.keys) {
+    final table = excel.tables[tableName];
+    if (table == null) continue;
+    final List<List<String>> rows = [];
+    for (var r = 0; r < table.maxRows; r++) {
+      final rawRow = table.row(r);
+      final List<String> rowVals = rawRow.map((cell) {
+        if (cell == null || cell.value == null) return '';
+        return cell.value.toString();
+      }).toList();
+      rows.add(rowVals);
+    }
+    parsed[tableName] = rows;
   }
+  return parsed;
 }

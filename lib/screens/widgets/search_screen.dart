@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/settings_controller.dart';
 import '../../../core/utils.dart';
@@ -29,22 +30,27 @@ class _SearchScreenState extends State<SearchScreen> {
   List<CategoryModel> _categoryResults = [];
   List<Map<String, dynamic>> _transactionResults = [];
   bool _isLoading = false;
+  Timer? _debounceTimer;
+  late final ValueNotifier<int> _uiRefresh;
+
+  @override
+  void initState() {
+    super.initState();
+    _uiRefresh = ValueNotifier<int>(0);
+  }
 
   void _performSearch(String query) async {
     if (query.trim().isEmpty) {
       if (mounted) {
-        setState(() {
-          _categoryResults = [];
-          _transactionResults = [];
-          _isLoading = false;
-        });
+        _categoryResults = [];
+        _transactionResults = [];
+        _isLoading = false;
+        _uiRefresh.value++;
       }
       return;
     }
-
-    setState(() {
-      _isLoading = true;
-    });
+    _isLoading = true;
+    _uiRefresh.value++;
 
     try {
       List<CategoryModel> categories = [];
@@ -63,24 +69,31 @@ class _SearchScreenState extends State<SearchScreen> {
       }
 
       if (mounted) {
-        setState(() {
-          _categoryResults = categories;
-          _transactionResults = transactions;
-          _isLoading = false;
-        });
+        _categoryResults = categories;
+        _transactionResults = transactions;
+        _isLoading = false;
+        _uiRefresh.value++;
       }
     } catch (e) {
       if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
+        _isLoading = false;
+        _uiRefresh.value++;
       }
     }
+  }
+
+  void _onSearchChanged(String query) {
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 300), () {
+      _performSearch(query);
+    });
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _debounceTimer?.cancel();
+    _uiRefresh.dispose();
     super.dispose();
   }
 
@@ -224,6 +237,73 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
+  AppBar _buildAppBar(BuildContext context, String contextLabel) {
+    return AppBar(
+      title: TextField(
+        controller: _searchController,
+        autofocus: true,
+        decoration: InputDecoration(
+          hintText: 'Search $contextLabel',
+          border: InputBorder.none,
+          hintStyle: const TextStyle(color: Colors.grey),
+        ),
+        style: const TextStyle(fontFamily: 'Outfit', fontSize: 16),
+        textInputAction: TextInputAction.search,
+        onChanged: _onSearchChanged,
+      ),
+      actions: [
+        if (_searchController.text.isNotEmpty)
+          IconButton(
+            icon: const Icon(Icons.clear),
+            onPressed: () {
+              _searchController.clear();
+              _onSearchChanged("");
+            },
+          ),
+      ],
+    );
+  }
+
+  Widget _buildStatusMessage(BuildContext context, String message) {
+    return Center(
+      child: Text(
+        message,
+        style: const TextStyle(color: Colors.grey, fontSize: 16),
+      ),
+    );
+  }
+
+  Widget _buildBody(
+    BuildContext context,
+    bool hasResults,
+    String contextLabel,
+  ) {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final query = _searchController.text.trim();
+    if (query.isEmpty) {
+      return _buildStatusMessage(context, 'Search $contextLabel');
+    }
+
+    if (!hasResults) {
+      return _buildStatusMessage(context, "No results for '$query'");
+    }
+
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 8),
+          _buildCategoryResults(),
+          _buildTransactionResults(),
+          const SizedBox(height: 80),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool hasResults =
@@ -232,58 +312,12 @@ class _SearchScreenState extends State<SearchScreen> {
         ? 'categories...'
         : 'transactions...';
 
-    return Scaffold(
-      appBar: AppBar(
-        title: TextField(
-          controller: _searchController,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: 'Search $contextLabel',
-            border: InputBorder.none,
-            hintStyle: const TextStyle(color: Colors.grey),
-          ),
-          style: const TextStyle(fontFamily: 'Outfit', fontSize: 16),
-          textInputAction: TextInputAction.search,
-          onChanged: _performSearch,
-        ),
-        actions: [
-          if (_searchController.text.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.clear),
-              onPressed: () {
-                _searchController.clear();
-                _performSearch("");
-              },
-            ),
-        ],
+    return ValueListenableBuilder<int>(
+      valueListenable: _uiRefresh,
+      builder: (context, _, _) => Scaffold(
+        appBar: _buildAppBar(context, contextLabel),
+        body: _buildBody(context, hasResults, contextLabel),
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _searchController.text.trim().isEmpty
-          ? Center(
-              child: Text(
-                'Search $contextLabel',
-                style: const TextStyle(color: Colors.grey, fontSize: 16),
-              ),
-            )
-          : !hasResults
-          ? Center(
-              child: Text(
-                "No results for '${_searchController.text}'",
-                style: const TextStyle(color: Colors.grey, fontSize: 16),
-              ),
-            )
-          : SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 8),
-                  _buildCategoryResults(),
-                  _buildTransactionResults(),
-                  const SizedBox(height: 80),
-                ],
-              ),
-            ),
     );
   }
 }

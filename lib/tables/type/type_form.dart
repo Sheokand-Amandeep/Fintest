@@ -25,6 +25,7 @@ class _TypeFormState extends State<TypeForm> {
   bool nameExists = false;
   bool isMyAccount = false;
   Timer? _debounce;
+  late final ValueNotifier<int> _uiRefresh;
 
   final FocusNode nameFocus = FocusNode();
 
@@ -37,7 +38,10 @@ class _TypeFormState extends State<TypeForm> {
     selectedBehaviour = widget.type?.behaviour ?? TypeBehaviour.general;
     isMyAccount = widget.type?.isMyAccount ?? false;
     isActive = widget.type?.isActive ?? true;
-    nameController.addListener(() => setState(() {}));
+    _uiRefresh = ValueNotifier<int>(0);
+    nameController.addListener(() {
+      _uiRefresh.value++;
+    });
   }
 
   Future<void> saveType() async {
@@ -90,35 +94,43 @@ class _TypeFormState extends State<TypeForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            TextField(
-              controller: nameController,
-              focusNode: nameFocus,
-              textInputAction: TextInputAction.next,
-              onChanged: (value) {
-                if (_debounce?.isActive ?? false) _debounce!.cancel();
-                _debounce = Timer(const Duration(milliseconds: 400), () async {
-                  String name = capitalize(value.trim());
-                  if (name.isEmpty) {
-                    if (!mounted) return;
-                    setState(() => nameExists = false);
-                    return;
-                  }
-                  bool exists = await controller.typeExists(
-                    name,
-                    excludeId: widget.type?.id,
+            ValueListenableBuilder<int>(
+              valueListenable: _uiRefresh,
+              builder: (context, _, _) => TextField(
+                controller: nameController,
+                focusNode: nameFocus,
+                textInputAction: TextInputAction.next,
+                onChanged: (value) {
+                  if (_debounce?.isActive ?? false) _debounce!.cancel();
+                  _debounce = Timer(
+                    const Duration(milliseconds: 400),
+                    () async {
+                      String name = capitalize(value.trim());
+                      if (name.isEmpty) {
+                        if (!mounted) return;
+                        nameExists = false;
+                        _uiRefresh.value++;
+                        return;
+                      }
+                      bool exists = await controller.typeExists(
+                        name,
+                        excludeId: widget.type?.id,
+                      );
+                      if (!mounted) return;
+                      nameExists = exists;
+                      _uiRefresh.value++;
+                    },
                   );
-                  if (!mounted) return;
-                  setState(() => nameExists = exists);
-                });
-              },
-              decoration: InputDecoration(
-                labelText: "Type Name",
-                hintText: "e.g. Real Account, Expense",
-                errorText: nameExists ? "Type name already exists" : null,
-                prefixIcon: const Icon(Icons.label_outline),
+                },
+                decoration: InputDecoration(
+                  labelText: "Type Name",
+                  hintText: "e.g. Real Account, Expense",
+                  errorText: nameExists ? "Type name already exists" : null,
+                  prefixIcon: const Icon(Icons.label_outline),
+                ),
+                style: const TextStyle(fontFamily: 'Outfit'),
+                autofocus: true,
               ),
-              style: const TextStyle(fontFamily: 'Outfit'),
-              autofocus: true,
             ),
             const SizedBox(height: 20),
             const Text(
@@ -145,7 +157,8 @@ class _TypeFormState extends State<TypeForm> {
                 );
               }).toList(),
               onChanged: (value) {
-                setState(() => selectedBehaviour = value);
+                selectedBehaviour = value;
+                _uiRefresh.value++;
               },
             ),
             const SizedBox(height: 20),
@@ -159,7 +172,10 @@ class _TypeFormState extends State<TypeForm> {
                 style: Theme.of(context).textTheme.labelSmall,
               ),
               value: isMyAccount,
-              onChanged: (value) => setState(() => isMyAccount = value),
+              onChanged: (value) {
+                isMyAccount = value;
+                _uiRefresh.value++;
+              },
             ),
 
             if (isEditing)
@@ -169,7 +185,10 @@ class _TypeFormState extends State<TypeForm> {
                   style: TextStyle(fontFamily: 'Outfit'),
                 ),
                 value: isActive,
-                onChanged: (value) => setState(() => isActive = value),
+                onChanged: (value) {
+                  isActive = value;
+                  _uiRefresh.value++;
+                },
               ),
           ],
         ),
@@ -199,9 +218,9 @@ class _TypeFormState extends State<TypeForm> {
             ),
             child: Text(
               isEditing ? "Update Type" : "Create Type",
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
         ),
@@ -213,6 +232,8 @@ class _TypeFormState extends State<TypeForm> {
   void dispose() {
     nameController.dispose();
     nameFocus.dispose();
+    _debounce?.cancel();
+    _uiRefresh.dispose();
     super.dispose();
   }
 }

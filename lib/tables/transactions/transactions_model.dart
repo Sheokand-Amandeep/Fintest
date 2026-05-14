@@ -1,12 +1,32 @@
+/// Represents a financial transaction between two categories.
+/// 
+/// A transaction moves an [amount] from [fromCategoryId] to [toCategoryId].
 class TransactionModel {
+  /// Unique identifier for the transaction in the database.
   int? id;
+
+  /// The date and time when the transaction occurred.
   DateTime? date;
+
+  /// ID of the category the money is moving from (source).
   int? fromCategoryId;
+
+  /// The monetary value of the transaction.
   double? amount;
+
+  /// ID of the category the money is moving to (destination).
   int? toCategoryId;
+
+  /// Optional description or memo for the transaction.
   String? description;
+
+  /// Whether the transaction is active or marked as deleted.
   bool? isActive;
+
+  /// Timestamp when the transaction was recorded.
   DateTime? createdAt;
+
+  /// Timestamp when the transaction was last edited.
   DateTime? updatedAt;
 
   TransactionModel({
@@ -21,6 +41,7 @@ class TransactionModel {
     this.updatedAt,
   });
 
+  /// Converts the [TransactionModel] instance into a [Map] for database storage.
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -35,6 +56,7 @@ class TransactionModel {
     };
   }
 
+  /// Creates a [TransactionModel] instance from a database [Map].
   factory TransactionModel.fromMap(Map<String, dynamic> map) {
     return TransactionModel(
       id: map['id'],
@@ -53,3 +75,4 @@ class TransactionModel {
     );
   }
 }
+

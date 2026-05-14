@@ -23,6 +23,13 @@ class TypeDetail extends StatefulWidget {
 
 class _TypeDetailState extends State<TypeDetail> {
   final CategoryController categoryController = CategoryController();
+  late final ValueNotifier<Future<Map<String, dynamic>>> _dataFutureNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    _dataFutureNotifier = ValueNotifier(_fetchCategoriesAndBalances());
+  }
 
   Future<Map<String, dynamic>> _fetchCategoriesAndBalances() async {
     final categories = await categoryController.getCategories(
@@ -32,11 +39,14 @@ class _TypeDetailState extends State<TypeDetail> {
     final balances = await categoryController.getBalancesForCategories(
       categories.map((c) => c.id!).toList(),
     );
-    return {'categories': categories, 'balances': balances};
-  }
-
-  Future<double> _getBalance() {
-    return categoryController.getBalanceByType(widget.type.id!);
+    final typeBalance = await categoryController.getBalanceByType(
+      widget.type.id!,
+    );
+    return {
+      'categories': categories,
+      'balances': balances,
+      'typeBalance': typeBalance,
+    };
   }
 
   @override
@@ -44,154 +54,47 @@ class _TypeDetailState extends State<TypeDetail> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            title: Text(
-              widget.type.name ?? "N/A",
-              style: Theme.of(
-                context,
-              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            elevation: 0,
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                children: [
-                  const SizedBox(height: 12),
-                  Card(
-                    elevation: 8,
-                    shadowColor: Colors.black12,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          Expanded(
-                            child: _buildQuickStat(
-                              context,
-                              Icons.psychology_outlined,
-                              "Behaviour",
-                              widget.type.behaviour?.name.toUpperCase() ??
-                                  "N/A",
-                            ),
-                          ),
-                          Container(
-                            width: 1,
-                            height: 30,
-                            color: colorScheme.onSurface.withValues(alpha: 0.1),
-                          ),
-                          Expanded(
-                            child: FutureBuilder<double>(
-                              future: _getBalance(),
-                              builder: (context, snapshot) {
-                                final displayBalance = snapshot.data ?? 0.0;
-                                return _buildQuickStat(
-                                  context,
-                                  Icons.account_balance_rounded,
-                                  "Balance of Type",
-                                  "\u20B9${CurrencyFormatter.format(displayBalance)}",
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          "Associated Categories",
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.bold),
-                        ),
-                        Row(
-                          children: [
-                            _buildActionButton(
-                              context,
-                              icon: Icons.playlist_add_check_rounded,
-                              color: Colors.blue,
-                              tooltip: "Activate All Categories",
-                              onTap: () async {
-                                final confirmed = await showDialog<bool>(
-                                  context: context,
-                                  builder: (context) => AlertDialog(
-                                    title: const Text("Bulk Activate"),
-                                    content: const Text(
-                                      "Activate all categories for this type?",
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () =>
-                                            Navigator.pop(context, false),
-                                        child: const Text("Cancel"),
-                                      ),
-                                      TextButton(
-                                        onPressed: () =>
-                                            Navigator.pop(context, true),
-                                        child: const Text("Activate"),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                                if (confirmed == true) {
-                                  await categoryController
-                                      .activateAllCategoriesForType(
-                                        widget.type.id!,
-                                      );
-                                  if (mounted) setState(() {});
-                                }
-                              },
-                            ),
-                            const SizedBox(width: 8),
-                            _buildActionButton(
-                              context,
-                              icon: Icons.add_rounded,
-                              color: Colors.green,
-                              tooltip: "Add Category",
-                              onTap: () async {
-                                final result =
-                                    await Navigator.push<CategoryModel>(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => CategoryForm(
-                                          initialType: widget.type,
-                                        ),
-                                      ),
-                                    );
-                                if (result != null && mounted) {
-                                  setState(() {});
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          FutureBuilder<Map<String, dynamic>>(
-            future: _fetchCategoriesAndBalances(),
+      body: ValueListenableBuilder<Future<Map<String, dynamic>>>(
+        valueListenable: _dataFutureNotifier,
+        builder: (context, future, _) {
+          return FutureBuilder<Map<String, dynamic>>(
+            future: future,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const SliverToBoxAdapter(
-                  child: Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(40.0),
-                      child: CircularProgressIndicator(),
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              if (snapshot.hasError) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          size: 48,
+                          color: Colors.red,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          "Failed to load data",
+                          style: Theme.of(context).textTheme.headlineSmall,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          snapshot.error.toString(),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodyMedium?.copyWith(color: Colors.grey),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: () => setState(() {}),
+                          child: const Text("Retry"),
+                        ),
+                      ],
                     ),
                   ),
                 );
@@ -201,36 +104,189 @@ class _TypeDetailState extends State<TypeDetail> {
               final categories =
                   (data['categories'] as List<CategoryModel>?) ?? [];
               final balances = (data['balances'] as Map<int, double>?) ?? {};
+              final typeBalance = (data['typeBalance'] as double?) ?? 0.0;
 
-              if (categories.isEmpty) {
-                return const SliverToBoxAdapter(
-                  child: Center(
+              return CustomScrollView(
+                slivers: [
+                  SliverAppBar(
+                    title: Text(
+                      widget.type.name ?? "N/A",
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    elevation: 0,
+                  ),
+                  SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.all(24.0),
-                      child: Text("No categories found for this type"),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Column(
+                        children: [
+                          const SizedBox(height: 12),
+                          Card(
+                            elevation: 8,
+                            shadowColor: Colors.black12,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(24),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceAround,
+                                children: [
+                                  Expanded(
+                                    child: _buildQuickStat(
+                                      context,
+                                      Icons.psychology_outlined,
+                                      "Behaviour",
+                                      widget.type.behaviour?.name
+                                              .toUpperCase() ??
+                                          "N/A",
+                                    ),
+                                  ),
+                                  Container(
+                                    width: 1,
+                                    height: 30,
+                                    color: colorScheme.onSurface.withValues(
+                                      alpha: 0.1,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: _buildQuickStat(
+                                      context,
+                                      Icons.account_balance_rounded,
+                                      "Balance of Type",
+                                      "\u20B9${CurrencyFormatter.format(typeBalance)}",
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  "Associated Categories",
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineSmall
+                                      ?.copyWith(fontWeight: FontWeight.bold),
+                                ),
+                                Row(
+                                  children: [
+                                    _buildActionButton(
+                                      context,
+                                      icon: Icons.playlist_add_check_rounded,
+                                      color: Colors.blue,
+                                      tooltip: "Activate All Categories",
+                                      onTap: () async {
+                                        final confirmed = await showDialog<bool>(
+                                          context: context,
+                                          builder: (context) => AlertDialog(
+                                            title: const Text("Bulk Activate"),
+                                            content: const Text(
+                                              "Activate all categories for this type?",
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(
+                                                  context,
+                                                  false,
+                                                ),
+                                                child: const Text("Cancel"),
+                                              ),
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(
+                                                  context,
+                                                  true,
+                                                ),
+                                                child: const Text("Activate"),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                        if (confirmed == true) {
+                                          await categoryController
+                                              .activateAllCategoriesForType(
+                                                widget.type.id!,
+                                              );
+                                          _dataFutureNotifier.value =
+                                              _fetchCategoriesAndBalances();
+                                        }
+                                      },
+                                    ),
+                                    const SizedBox(width: 8),
+                                    _buildActionButton(
+                                      context,
+                                      icon: Icons.add_rounded,
+                                      color: Colors.green,
+                                      tooltip: "Add Category",
+                                      onTap: () async {
+                                        final result =
+                                            await Navigator.push<CategoryModel>(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (_) => CategoryForm(
+                                                  initialType: widget.type,
+                                                ),
+                                              ),
+                                            );
+                                        if (result != null && mounted) {
+                                          _dataFutureNotifier.value =
+                                              _fetchCategoriesAndBalances();
+                                        }
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                );
-              }
-
-              return SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                  child: CategoryListView(
-                    categories: categories,
-                    balances: balances,
-                    settingsController: widget.settingsController,
-                    onRefresh: () => setState(() {}),
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                  ),
-                ),
+                  if (categories.isEmpty)
+                    const SliverToBoxAdapter(
+                      child: Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(24.0),
+                          child: Text("No categories found for this type"),
+                        ),
+                      ),
+                    )
+                  else
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                        child: CategoryListView(
+                          categories: categories,
+                          balances: balances,
+                          settingsController: widget.settingsController,
+                          onRefresh: () => _dataFutureNotifier.value =
+                              _fetchCategoriesAndBalances(),
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                        ),
+                      ),
+                    ),
+                ],
               );
             },
-          ),
-        ],
+          );
+        },
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    _dataFutureNotifier.dispose();
+    super.dispose();
   }
 
   Widget _buildQuickStat(

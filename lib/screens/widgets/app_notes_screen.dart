@@ -16,40 +16,30 @@ class _AppNotesScreenState extends State<AppNotesScreen> {
   final TextEditingController _notesController = TextEditingController();
   Timer? _saveTimer;
   bool _isLoading = true;
+  late final ValueNotifier<bool> _loadingNotifier;
 
   @override
   void initState() {
     super.initState();
+    _loadingNotifier = ValueNotifier<bool>(true);
+    _notesController.addListener(_onNotesChanged);
     _loadNotes();
-    _notesController.addListener(_saveNotes);
   }
 
-  @override
-  void dispose() {
-    _notesController.removeListener(_saveNotes);
+  void _onNotesChanged() {
+    if (_isLoading) return;
     _saveTimer?.cancel();
-    unawaited(_persistNotes());
-    _notesController.dispose();
-    super.dispose();
+    _saveTimer = Timer(const Duration(milliseconds: 350), () {
+      unawaited(_persistNotes());
+    });
   }
 
   Future<void> _loadNotes() async {
     final prefs = await SharedPreferences.getInstance();
     _notesController.text = prefs.getString(_notesKey) ?? '';
-
     if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-    });
-  }
-
-  Future<void> _saveNotes() async {
-    if (_isLoading) return;
-
-    _saveTimer?.cancel();
-    _saveTimer = Timer(const Duration(milliseconds: 350), () {
-      unawaited(_persistNotes());
-    });
+    _isLoading = false;
+    _loadingNotifier.value = false;
   }
 
   Future<void> _persistNotes() async {
@@ -87,71 +77,89 @@ class _AppNotesScreenState extends State<AppNotesScreen> {
   }
 
   @override
+  void dispose() {
+    _notesController.removeListener(_onNotesChanged);
+    _saveTimer?.cancel();
+    unawaited(_persistNotes());
+    _notesController.dispose();
+    _loadingNotifier.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'App Notes',
-          style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.w800),
-        ),
-        actions: [
-          IconButton(
-            onPressed: _clearNotes,
-            icon: const Icon(Icons.delete_outline),
-            tooltip: 'Clear Notes',
+    return ValueListenableBuilder<bool>(
+      valueListenable: _loadingNotifier,
+      builder: (context, loading, _) {
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text(
+              'App Notes',
+              style: TextStyle(
+                fontFamily: 'Outfit',
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            actions: [
+              IconButton(
+                onPressed: _clearNotes,
+                icon: const Icon(Icons.delete_outline),
+                tooltip: 'Clear Notes',
+              ),
+            ],
           ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                child: TextField(
-                  controller: _notesController,
-                  autofocus: true,
-                  expands: true,
-                  maxLines: null,
-                  minLines: null,
-                  textAlignVertical: TextAlignVertical.top,
-                  keyboardType: TextInputType.multiline,
-                  textCapitalization: TextCapitalization.sentences,
-                  style: const TextStyle(
-                    fontFamily: 'Outfit',
-                    fontSize: 17,
-                    height: 1.45,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: 'One idea per line',
-                    filled: true,
-                    fillColor: colorScheme.surface,
-                    contentPadding: const EdgeInsets.all(16),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: colorScheme.outline.withValues(alpha: 0.3),
+          body: loading
+              ? const Center(child: CircularProgressIndicator())
+              : SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                    child: TextField(
+                      controller: _notesController,
+                      autofocus: true,
+                      expands: true,
+                      maxLines: null,
+                      minLines: null,
+                      textAlignVertical: TextAlignVertical.top,
+                      keyboardType: TextInputType.multiline,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: const TextStyle(
+                        fontFamily: 'Outfit',
+                        fontSize: 17,
+                        height: 1.45,
+                        fontWeight: FontWeight.w500,
                       ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: colorScheme.outline.withValues(alpha: 0.25),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: colorScheme.primary,
-                        width: 1.5,
+                      decoration: InputDecoration(
+                        hintText: 'One idea per line',
+                        filled: true,
+                        fillColor: colorScheme.surface,
+                        contentPadding: const EdgeInsets.all(16),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: colorScheme.outline.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: colorScheme.outline.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: colorScheme.primary,
+                            width: 1.5,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
+        );
+      },
     );
   }
 }

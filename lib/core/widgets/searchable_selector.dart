@@ -78,23 +78,21 @@ class SearchableSelector<T> extends StatefulWidget {
 
 class _SearchableSelectorState<T> extends State<SearchableSelector<T>> {
   late TextEditingController _searchController;
-  List<T> _filteredItems = [];
+  late ValueNotifier<List<T>> _filteredNotifier;
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController();
-    _filteredItems = widget.items;
+    _filteredNotifier = ValueNotifier<List<T>>(widget.items);
     _searchController.addListener(_filterItems);
   }
 
   void _filterItems() {
     final query = _searchController.text.toLowerCase();
-    setState(() {
-      _filteredItems = widget.items.where((item) {
-        return widget.itemTitle(item).toLowerCase().contains(query);
-      }).toList();
-    });
+    _filteredNotifier.value = widget.items.where((item) {
+      return widget.itemTitle(item).toLowerCase().contains(query);
+    }).toList();
   }
 
   @override
@@ -118,7 +116,7 @@ class _SearchableSelectorState<T> extends State<SearchableSelector<T>> {
               borderRadius: BorderRadius.circular(2),
             ),
           ),
-          
+
           // Title
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -140,7 +138,7 @@ class _SearchableSelectorState<T> extends State<SearchableSelector<T>> {
               ],
             ),
           ),
-          
+
           // Search Field
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
@@ -156,7 +154,9 @@ class _SearchableSelectorState<T> extends State<SearchableSelector<T>> {
                       )
                     : null,
                 filled: true,
-                fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                fillColor: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.3,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
                   borderSide: BorderSide.none,
@@ -165,69 +165,87 @@ class _SearchableSelectorState<T> extends State<SearchableSelector<T>> {
               style: const TextStyle(fontFamily: 'Outfit'),
             ),
           ),
-          
+
           // List
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: _filteredItems.length + 1,
-              itemBuilder: (context, index) {
-                if (index == _filteredItems.length) {
-                  // "Add New" item
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-                    child: ElevatedButton.icon(
-                      onPressed: widget.onAddNew,
-                      icon: const Icon(Icons.add_rounded),
-                      label: Text(
-                        widget.addNewLabel,
-                        style: const TextStyle(
+            child: ValueListenableBuilder<List<T>>(
+              valueListenable: _filteredNotifier,
+              builder: (context, filteredItems, _) {
+                return ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: filteredItems.length + 1,
+                  itemBuilder: (context, index) {
+                    if (index == filteredItems.length) {
+                      // "Add New" item
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 16,
+                          horizontal: 8,
+                        ),
+                        child: ElevatedButton.icon(
+                          onPressed: widget.onAddNew,
+                          icon: const Icon(Icons.add_rounded),
+                          label: Text(
+                            widget.addNewLabel,
+                            style: const TextStyle(
+                              fontFamily: 'Outfit',
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            backgroundColor: colorScheme.primaryContainer,
+                            foregroundColor: colorScheme.onPrimaryContainer,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+
+                    final item = filteredItems[index];
+                    final isSelected = widget.isItemSelected(item);
+
+                    return ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 4,
+                      ),
+                      leading:
+                          widget.itemLeading?.call(item) ??
+                          CircleAvatar(
+                            backgroundColor: isSelected
+                                ? colorScheme.primary
+                                : colorScheme.primary.withValues(alpha: 0.1),
+                            child: Icon(
+                              isSelected
+                                  ? Icons.check_rounded
+                                  : Icons.circle_outlined,
+                              color: isSelected
+                                  ? Colors.white
+                                  : colorScheme.primary,
+                              size: 20,
+                            ),
+                          ),
+                      title: Text(
+                        widget.itemTitle(item),
+                        style: TextStyle(
                           fontFamily: 'Outfit',
-                          fontWeight: FontWeight.bold,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.normal,
                         ),
                       ),
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        backgroundColor: colorScheme.primaryContainer,
-                        foregroundColor: colorScheme.onPrimaryContainer,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
+                      subtitle: widget.itemSubtitle?.call(item),
+                      selected: isSelected,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                    ),
-                  );
-                }
-
-                final item = _filteredItems[index];
-                final isSelected = widget.isItemSelected(item);
-
-                return ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  leading: widget.itemLeading?.call(item) ?? 
-                    CircleAvatar(
-                      backgroundColor: isSelected 
-                        ? colorScheme.primary 
-                        : colorScheme.primary.withValues(alpha: 0.1),
-                      child: Icon(
-                        isSelected ? Icons.check_rounded : Icons.circle_outlined,
-                        color: isSelected ? Colors.white : colorScheme.primary,
-                        size: 20,
-                      ),
-                    ),
-                  title: Text(
-                    widget.itemTitle(item),
-                    style: TextStyle(
-                      fontFamily: 'Outfit',
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    ),
-                  ),
-                  subtitle: widget.itemSubtitle?.call(item),
-                  selected: isSelected,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  onTap: () => widget.onItemSelected(item),
+                      onTap: () => widget.onItemSelected(item),
+                    );
+                  },
                 );
               },
             ),
@@ -240,6 +258,7 @@ class _SearchableSelectorState<T> extends State<SearchableSelector<T>> {
   @override
   void dispose() {
     _searchController.dispose();
+    _filteredNotifier.dispose();
     super.dispose();
   }
 }

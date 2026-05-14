@@ -7,41 +7,81 @@ String capitalize(String s) {
   return s.isNotEmpty ? '${s[0].toUpperCase()}${s.substring(1)}' : '';
 }
 
+/// A controller that manages business logic for Categories.
+/// 
+/// It handles CRUD operations and complex balance calculations based on 
+/// transaction history and accounting behaviors (Debtor/Creditor).
 class CategoryController {
-  Future<Map<int, double>> getBalancesForCategories(List<int> categoryIds, {DateTime? date, DateTime? month}) async {
+  /// Calculates the current balance for a list of categories.
+  /// 
+  /// Supports filtering by a specific [date] or a specific [month].
+  /// The balance is calculated as (Incoming - Outgoing) and then adjusted based
+  /// on the category's accounting behaviour (e.g., flipping signs for expenses).
+  Future<Map<int, double>> getBalancesForCategories(
+    List<int> categoryIds, {
+    DateTime? date,
+    DateTime? month,
+  }) async {
     if (categoryIds.isEmpty) return {};
     final db = await DatabaseService.database;
 
     String dateCondition = "";
     List<dynamic> dateArgs = [];
     if (month != null) {
-      final startOfMonth = DateTime(month.year, month.month, 1).toIso8601String();
-      final endOfMonth = DateTime(month.year, month.month + 1, 0, 23, 59, 59).toIso8601String();
+      final startOfMonth = DateTime(
+        month.year,
+        month.month,
+        1,
+      ).toIso8601String();
+      final endOfMonth = DateTime(
+        month.year,
+        month.month + 1,
+        0,
+        23,
+        59,
+        59,
+      ).toIso8601String();
       dateCondition = " AND date >= ? AND date <= ?";
       dateArgs = [startOfMonth, endOfMonth];
     } else if (date != null) {
-      final endOfDate = DateTime(date.year, date.month, date.day, 23, 59, 59).toIso8601String();
+      final endOfDate = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        23,
+        59,
+        59,
+      ).toIso8601String();
       dateCondition = " AND date <= ?";
       dateArgs = [endOfDate];
     }
 
-    final placeholders = List.generate(categoryIds.length, (_) => '?').join(',');
+    final placeholders = List.generate(
+      categoryIds.length,
+      (_) => '?',
+    ).join(',');
 
     // Fetch incoming
-    final incoming = await db.rawQuery('''
+    final incoming = await db.rawQuery(
+      '''
       SELECT toCategoryId as id, SUM(amount) as total
       FROM transactions
       WHERE toCategoryId IN ($placeholders) AND COALESCE(isActive, 1) = 1$dateCondition
       GROUP BY toCategoryId
-    ''', [...categoryIds, ...dateArgs]);
+    ''',
+      [...categoryIds, ...dateArgs],
+    );
 
     // Fetch outgoing
-    final outgoing = await db.rawQuery('''
+    final outgoing = await db.rawQuery(
+      '''
       SELECT fromCategoryId as id, SUM(amount) as total
       FROM transactions
       WHERE fromCategoryId IN ($placeholders) AND COALESCE(isActive, 1) = 1$dateCondition
       GROUP BY fromCategoryId
-    ''', [...categoryIds, ...dateArgs]);
+    ''',
+      [...categoryIds, ...dateArgs],
+    );
 
     // Fetch behaviours
     final behavioursData = await db.rawQuery('''
@@ -53,19 +93,21 @@ class CategoryController {
 
     Map<int, String> behaviours = {
       for (var row in behavioursData)
-        (row['id'] as int): (row['behaviour']?.toString().toLowerCase() ?? '')
+        (row['id'] as int): (row['behaviour']?.toString().toLowerCase() ?? ''),
     };
 
     Map<int, double> balances = {for (var id in categoryIds) id: 0.0};
 
     for (var row in incoming) {
       final id = row['id'] as int;
-      balances[id] = (balances[id] ?? 0.0) + ((row['total'] as num?)?.toDouble() ?? 0.0);
+      balances[id] =
+          (balances[id] ?? 0.0) + ((row['total'] as num?)?.toDouble() ?? 0.0);
     }
 
     for (var row in outgoing) {
       final id = row['id'] as int;
-      balances[id] = (balances[id] ?? 0.0) - ((row['total'] as num?)?.toDouble() ?? 0.0);
+      balances[id] =
+          (balances[id] ?? 0.0) - ((row['total'] as num?)?.toDouble() ?? 0.0);
     }
 
     // Apply behaviour reversal
@@ -77,7 +119,7 @@ class CategoryController {
         // Income = Incoming - Outgoing (already positive if received > spent)
         // No change needed for standard PNL view of Income
       } else if (behaviours[id] == 'debtor') {
-        // Expense = Outgoing - Incoming. 
+        // Expense = Outgoing - Incoming.
         // Currently balance = Incoming - Outgoing. So we flip it.
         balances[id] = -balance;
       }
@@ -86,6 +128,7 @@ class CategoryController {
     return balances;
   }
 
+  /// Inserts a new category into the database.
   Future<int> insertCategory(CategoryModel category) async {
     final db = await DatabaseService.database;
     return await db.insert(
@@ -110,37 +153,49 @@ class CategoryController {
     final db = await DatabaseService.database;
     return await db.update(
       'category',
-      {'defaultToCategoryId': defaultToId, 'updatedAt': DateTime.now().toIso8601String()},
+      {
+        'defaultToCategoryId': defaultToId,
+        'updatedAt': DateTime.now().toIso8601String(),
+      },
       where: 'id = ?',
       whereArgs: [categoryId],
     );
   }
 
-  Future<int> updateDefaultFromCategory(int categoryId, int? defaultFromId) async {
+  Future<int> updateDefaultFromCategory(
+    int categoryId,
+    int? defaultFromId,
+  ) async {
     final db = await DatabaseService.database;
     return await db.update(
       'category',
-      {'defaultFromCategoryId': defaultFromId, 'updatedAt': DateTime.now().toIso8601String()},
+      {
+        'defaultFromCategoryId': defaultFromId,
+        'updatedAt': DateTime.now().toIso8601String(),
+      },
       where: 'id = ?',
       whereArgs: [categoryId],
     );
   }
 
+  /// Retrieves the lifetime balance for a single category.
   Future<double> getBalanceById(int categoryId) async {
     final db = await DatabaseService.database;
 
     // Fetch category with type for behaviour
-    final List<Map<String, dynamic>> categoryData = await db.rawQuery('''
+    final List<Map<String, dynamic>> categoryData = await db.rawQuery(
+      '''
       SELECT t.behaviour 
       FROM category c 
       LEFT JOIN type t ON c.typeId = t.id 
       WHERE c.id = ?
-    ''', [categoryId]);
+    ''',
+      [categoryId],
+    );
 
     if (categoryData.isEmpty) return 0.0;
 
     final behaviour = categoryData.first['behaviour']?.toString().toLowerCase();
-
 
     /// incoming transactions
     final incoming = await db.rawQuery(
@@ -176,15 +231,25 @@ class CategoryController {
 
   Future<double> getBalanceByDate(int categoryId, DateTime date) async {
     final db = await DatabaseService.database;
-    final endOfDate = DateTime(date.year, date.month, date.day, 23, 59, 59).toIso8601String();
+    final endOfDate = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      23,
+      59,
+      59,
+    ).toIso8601String();
 
     // Fetch category with type for behaviour
-    final List<Map<String, dynamic>> categoryData = await db.rawQuery('''
+    final List<Map<String, dynamic>> categoryData = await db.rawQuery(
+      '''
       SELECT t.behaviour 
       FROM category c 
       LEFT JOIN type t ON c.typeId = t.id 
       WHERE c.id = ?
-    ''', [categoryId]);
+    ''',
+      [categoryId],
+    );
 
     if (categoryData.isEmpty) return 0.0;
 
@@ -226,15 +291,25 @@ class CategoryController {
     final db = await DatabaseService.database;
 
     final startOfMonth = DateTime(month.year, month.month, 1).toIso8601String();
-    final endOfMonth = DateTime(month.year, month.month + 1, 0, 23, 59, 59).toIso8601String();
+    final endOfMonth = DateTime(
+      month.year,
+      month.month + 1,
+      0,
+      23,
+      59,
+      59,
+    ).toIso8601String();
 
     // Fetch category with type for behaviour
-    final List<Map<String, dynamic>> categoryData = await db.rawQuery('''
+    final List<Map<String, dynamic>> categoryData = await db.rawQuery(
+      '''
       SELECT t.behaviour 
       FROM category c 
       LEFT JOIN type t ON c.typeId = t.id 
       WHERE c.id = ?
-    ''', [categoryId]);
+    ''',
+      [categoryId],
+    );
 
     if (categoryData.isEmpty) return 0.0;
 
@@ -272,108 +347,239 @@ class CategoryController {
     return balance;
   }
 
-  Future<double> getBalanceByBehaviour(TypeBehaviour behaviour, {DateTime? month, DateTime? date}) async {
+  Future<double> getBalanceByMonthUpToDate(
+    int categoryId,
+    DateTime date,
+  ) async {
+    final db = await DatabaseService.database;
+
+    final startOfMonth = DateTime(date.year, date.month, 1).toIso8601String();
+    final endOfDate = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      23,
+      59,
+      59,
+    ).toIso8601String();
+
+    // Fetch category with type for behaviour
+    final List<Map<String, dynamic>> categoryData = await db.rawQuery(
+      '''
+      SELECT t.behaviour 
+      FROM category c 
+      LEFT JOIN type t ON c.typeId = t.id 
+      WHERE c.id = ?
+    ''',
+      [categoryId],
+    );
+
+    if (categoryData.isEmpty) return 0.0;
+
+    final behaviour = categoryData.first['behaviour']?.toString().toLowerCase();
+
+    /// incoming transactions within month up to date
+    final incoming = await db.rawQuery(
+      '''
+    SELECT SUM(amount) as total
+    FROM transactions
+    WHERE toCategoryId = ? AND COALESCE(isActive, 1) = 1 AND date >= ? AND date <= ?
+  ''',
+      [categoryId, startOfMonth, endOfDate],
+    );
+
+    /// outgoing transactions within month up to date
+    final outgoing = await db.rawQuery(
+      '''
+    SELECT SUM(amount) as total
+    FROM transactions
+    WHERE fromCategoryId = ? AND COALESCE(isActive, 1) = 1 AND date >= ? AND date <= ?
+  ''',
+      [categoryId, startOfMonth, endOfDate],
+    );
+
+    double incomingSum = (incoming.first['total'] as num?)?.toDouble() ?? 0.0;
+    double outgoingSum = (outgoing.first['total'] as num?)?.toDouble() ?? 0.0;
+
+    double balance = incomingSum - outgoingSum;
+
+    if (behaviour == 'debtor') {
+      balance *= -1;
+    }
+
+    return balance;
+  }
+
+  /// Calculates the aggregate balance for all categories sharing a specific [behaviour].
+  Future<double> getBalanceByBehaviour(
+    TypeBehaviour behaviour, {
+    DateTime? month,
+    DateTime? date,
+  }) async {
     final db = await DatabaseService.database;
     final String bhvStr = behaviour.name.toLowerCase();
 
     String dateCondition = "";
     List<dynamic> dateArgs = [];
     if (month != null) {
-      final startOfMonth = DateTime(month.year, month.month, 1).toIso8601String();
-      final endOfMonth = DateTime(month.year, month.month + 1, 0, 23, 59, 59).toIso8601String();
+      final startOfMonth = DateTime(
+        month.year,
+        month.month,
+        1,
+      ).toIso8601String();
+      final endOfMonth = DateTime(
+        month.year,
+        month.month + 1,
+        0,
+        23,
+        59,
+        59,
+      ).toIso8601String();
       dateCondition = " AND t.date >= ? AND t.date <= ?";
       dateArgs = [startOfMonth, endOfMonth];
     } else if (date != null) {
-      final endOfDate = DateTime(date.year, date.month, date.day, 23, 59, 59).toIso8601String();
+      final endOfDate = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        23,
+        59,
+        59,
+      ).toIso8601String();
       dateCondition = " AND t.date <= ?";
       dateArgs = [endOfDate];
     }
 
     // Incoming transactions
-    final incomingResult = await db.rawQuery('''
+    final incomingResult = await db.rawQuery(
+      '''
       SELECT IFNULL(SUM(t.amount), 0) as total
       FROM transactions t
       JOIN category c ON t.toCategoryId = c.id
       JOIN type ty ON c.typeId = ty.id
       WHERE LOWER(ty.behaviour) = ? AND COALESCE(t.isActive, 1) = 1$dateCondition
-    ''', [bhvStr, ...dateArgs]);
-    final incomingTotal = (incomingResult.first['total'] as num?)?.toDouble() ?? 0.0;
+    ''',
+      [bhvStr, ...dateArgs],
+    );
+    final incomingTotal =
+        (incomingResult.first['total'] as num?)?.toDouble() ?? 0.0;
 
     // Outgoing transactions
-    final outgoingResult = await db.rawQuery('''
+    final outgoingResult = await db.rawQuery(
+      '''
       SELECT IFNULL(SUM(t.amount), 0) as total
       FROM transactions t
       JOIN category c ON t.fromCategoryId = c.id
       JOIN type ty ON c.typeId = ty.id
       WHERE LOWER(ty.behaviour) = ? AND COALESCE(t.isActive, 1) = 1$dateCondition
-    ''', [bhvStr, ...dateArgs]);
-    final outgoingTotal = (outgoingResult.first['total'] as num?)?.toDouble() ?? 0.0;
+    ''',
+      [bhvStr, ...dateArgs],
+    );
+    final outgoingTotal =
+        (outgoingResult.first['total'] as num?)?.toDouble() ?? 0.0;
 
     double balance = incomingTotal - outgoingTotal;
-    
+
     if (bhvStr == 'debtor') {
       balance *= -1;
     }
-    
+
     return balance;
   }
 
-  Future<double> getBalanceByType(int typeId, {DateTime? month, DateTime? date}) async {
+  Future<double> getBalanceByType(
+    int typeId, {
+    DateTime? month,
+    DateTime? date,
+  }) async {
     final db = await DatabaseService.database;
 
-    final List<Map<String, dynamic>> typeData = await db.query('type', where: 'id = ?', whereArgs: [typeId]);
+    final List<Map<String, dynamic>> typeData = await db.query(
+      'type',
+      where: 'id = ?',
+      whereArgs: [typeId],
+    );
     if (typeData.isEmpty) return 0.0;
     final behaviour = typeData.first['behaviour']?.toString().toLowerCase();
 
     String dateCondition = "";
     List<dynamic> dateArgs = [];
     if (month != null) {
-      final startOfMonth = DateTime(month.year, month.month, 1).toIso8601String();
-      final endOfMonth = DateTime(month.year, month.month + 1, 0, 23, 59, 59).toIso8601String();
+      final startOfMonth = DateTime(
+        month.year,
+        month.month,
+        1,
+      ).toIso8601String();
+      final endOfMonth = DateTime(
+        month.year,
+        month.month + 1,
+        0,
+        23,
+        59,
+        59,
+      ).toIso8601String();
       dateCondition = " AND t.date >= ? AND t.date <= ?";
       dateArgs = [startOfMonth, endOfMonth];
     } else if (date != null) {
-      final endOfDate = DateTime(date.year, date.month, date.day, 23, 59, 59).toIso8601String();
+      final endOfDate = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        23,
+        59,
+        59,
+      ).toIso8601String();
       dateCondition = " AND t.date <= ?";
       dateArgs = [endOfDate];
     }
 
     // Incoming transactions
-    final incomingResult = await db.rawQuery('''
+    final incomingResult = await db.rawQuery(
+      '''
       SELECT IFNULL(SUM(t.amount), 0) as total
       FROM transactions t
       JOIN category c ON t.toCategoryId = c.id
       WHERE c.typeId = ? AND COALESCE(t.isActive, 1) = 1$dateCondition
-    ''', [typeId, ...dateArgs]);
-    final incomingTotal = (incomingResult.first['total'] as num?)?.toDouble() ?? 0.0;
+    ''',
+      [typeId, ...dateArgs],
+    );
+    final incomingTotal =
+        (incomingResult.first['total'] as num?)?.toDouble() ?? 0.0;
 
     // Outgoing transactions
-    final outgoingResult = await db.rawQuery('''
+    final outgoingResult = await db.rawQuery(
+      '''
       SELECT IFNULL(SUM(t.amount), 0) as total
       FROM transactions t
       JOIN category c ON t.fromCategoryId = c.id
       WHERE c.typeId = ? AND COALESCE(t.isActive, 1) = 1$dateCondition
-    ''', [typeId, ...dateArgs]);
-    final outgoingTotal = (outgoingResult.first['total'] as num?)?.toDouble() ?? 0.0;
+    ''',
+      [typeId, ...dateArgs],
+    );
+    final outgoingTotal =
+        (outgoingResult.first['total'] as num?)?.toDouble() ?? 0.0;
 
     double balance = incomingTotal - outgoingTotal;
-    
+
     if (behaviour == 'debtor') {
       balance *= -1;
     }
-    
+
     return balance;
   }
 
   Future<CategoryModel?> getCategoryById(int id) async {
     final db = await DatabaseService.database;
 
-    final List<Map<String, dynamic>> maps = await db.rawQuery('''
+    final List<Map<String, dynamic>> maps = await db.rawQuery(
+      '''
       SELECT c.*, t.id as typeTableId, t.name as behaviourName, t.behaviour, t.isMyAccount
       FROM category c
       LEFT JOIN type t ON c.typeId = t.id
       WHERE c.id = ?
-    ''', [id]);
+    ''',
+      [id],
+    );
 
     if (maps.isNotEmpty) {
       return CategoryModel.fromMap(maps.first);
@@ -382,6 +588,12 @@ class CategoryController {
     return null;
   }
 
+  /// Retrieves a list of categories based on various filters.
+  /// 
+  /// [getActiveOnly]: If true, only returns categories and types that are marked as active.
+  /// [typeIds]: Filter by specific type IDs.
+  /// [behaviours]: Filter by accounting behaviours.
+  /// [isMyAccount]: Filter by whether the category belongs to "My Account" (e.g., bank, cash).
   Future<List<CategoryModel>> getCategories({
     bool getActiveOnly = false,
     List<int>? typeIds,
@@ -410,7 +622,10 @@ class CategoryController {
 
     /// Behaviour filter
     if (behaviours != null && behaviours.isNotEmpty) {
-      final placeholders = List.generate(behaviours.length, (_) => '?').join(',');
+      final placeholders = List.generate(
+        behaviours.length,
+        (_) => '?',
+      ).join(',');
       conditions.add('LOWER(t.behaviour) IN ($placeholders)');
       args.addAll(behaviours.map((b) => b.name.toLowerCase()));
     }
@@ -438,21 +653,28 @@ class CategoryController {
     });
   }
 
-  Future<List<CategoryModel>> searchCategories(String query, {bool getActiveOnly = false}) async {
+  Future<List<CategoryModel>> searchCategories(
+    String query, {
+    bool getActiveOnly = false,
+  }) async {
     final db = await DatabaseService.database;
     final String searchString = '%$query%';
 
-    String whereClause = "(c.name LIKE ? OR c.description LIKE ? OR t.name LIKE ?)";
+    String whereClause =
+        "(c.name LIKE ? OR c.description LIKE ? OR t.name LIKE ?)";
     if (getActiveOnly) {
       whereClause += " AND c.isActive = 1 AND t.isActive = 1";
     }
 
-    final List<Map<String, dynamic>> maps = await db.rawQuery('''
+    final List<Map<String, dynamic>> maps = await db.rawQuery(
+      '''
       SELECT c.*, t.id as typeTableId, t.name as behaviourName, t.behaviour, t.isMyAccount
       FROM category c
       LEFT JOIN type t ON c.typeId = t.id
       WHERE $whereClause
-    ''', [searchString, searchString, searchString]);
+    ''',
+      [searchString, searchString, searchString],
+    );
 
     return List.generate(maps.length, (i) {
       return CategoryModel.fromMap(maps[i]);
@@ -498,6 +720,10 @@ class CategoryController {
     return result.isNotEmpty;
   }
 
+  /// Groups a list of categories by their associated [TypeModel].
+  /// 
+  /// [isPnlView]: If true, sorts categories to prioritize Income.
+  /// Otherwise, prioritizes "My Account" items for a Balance Sheet view.
   Map<TypeModel, List<CategoryModel>> groupCategories(
     List<CategoryModel> categories, {
     bool isPnlView = false,
@@ -522,8 +748,12 @@ class CategoryController {
       ..sort((a, b) {
         if (isPnlView) {
           // In P&L, Income (Creditor) comes first
-          if (a.behaviour == TypeBehaviour.creditor && b.behaviour != TypeBehaviour.creditor) return -1;
-          if (b.behaviour == TypeBehaviour.creditor && a.behaviour != TypeBehaviour.creditor) return 1;
+          if (a.behaviour == TypeBehaviour.creditor &&
+              b.behaviour != TypeBehaviour.creditor)
+            return -1;
+          if (b.behaviour == TypeBehaviour.creditor &&
+              a.behaviour != TypeBehaviour.creditor)
+            return 1;
         } else {
           // In Balance, My Account (Cash/Bank) comes first
           if (a.isMyAccount == true && b.isMyAccount != true) return -1;

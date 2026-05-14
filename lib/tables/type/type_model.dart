@@ -1,10 +1,25 @@
+/// Defines the accounting behaviour of a transaction type.
+/// 
+/// - [general]: Standard account (e.g., Cash, Bank). Positive balance means money is available.
+/// - [creditor]: Income account. Positive balance means money received.
+/// - [debtor]: Expense account. Positive balance means money spent (flipped sign in calculations).
 enum TypeBehaviour { general, creditor, debtor }
 
+/// Represents a classification for financial categories (e.g., Asset, Liability, Income, Expense).
 class TypeModel {
+  /// Unique identifier for the type in the database.
   int? id;
+
+  /// Human-readable name of the type.
   String? name;
+
+  /// The accounting behaviour associated with this type.
   TypeBehaviour? behaviour;
+
+  /// Whether this type represents the user's own accounts (e.g., Bank, Wallet).
   bool? isMyAccount;
+
+  /// Whether this type is currently active.
   bool? isActive;
 
   TypeModel({
@@ -15,6 +30,7 @@ class TypeModel {
     this.isActive = true,
   });
 
+  /// Converts the [TypeModel] instance into a [Map] for database storage.
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -25,6 +41,9 @@ class TypeModel {
     };
   }
 
+  /// Creates a [TypeModel] instance from a database [Map].
+  /// 
+  /// Handles potential field name aliases used in JOIN queries (e.g., 'typeTableId').
   factory TypeModel.fromMap(Map<String, dynamic> map) {
     return TypeModel(
       id: map['typeTableId'] ?? map['typeId'] ?? map['id'],
@@ -48,3 +67,4 @@ class TypeModel {
   @override
   int get hashCode => id.hashCode;
 }
+

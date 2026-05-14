@@ -79,6 +79,7 @@ class _TransactionFormState extends State<TransactionForm> {
   DateTime selectedDate = DateTime.now();
   bool isActive = true;
   bool isFromOnLeft = true;
+  late final ValueNotifier<int> _uiRefresh;
 
   bool get isEditing => widget.transaction != null;
 
@@ -116,6 +117,7 @@ class _TransactionFormState extends State<TransactionForm> {
     _initializeData();
     amountController.addListener(_onAmountChanged);
     _focusAmountField();
+    _uiRefresh = ValueNotifier<int>(0);
   }
 
   void _focusAmountField() {
@@ -127,55 +129,130 @@ class _TransactionFormState extends State<TransactionForm> {
 
   void _onAmountChanged() {
     _updateBalances();
-    setState(() {});
+    _uiRefresh.value++;
   }
 
   Future<void> _updateBalances() async {
     // 1. Fetch From Balance
     if (selectedFromCategoryId == null) {
-      if (mounted) setState(() => _currentFromBalance = null);
+      if (mounted) {
+        _currentFromBalance = null;
+        _uiRefresh.value++;
+      }
     } else {
       try {
-        double bal = await categoryController.getBalanceByDate(
-          selectedFromCategoryId!,
-          selectedDate,
-        );
+        // Determine behaviour for selected category: prefer loaded list, fallback to DB
+        CategoryModel? fromCat;
+        try {
+          fromCat = fromCategories.firstWhere(
+            (c) => c.id == selectedFromCategoryId,
+          );
+        } catch (_) {
+          fromCat = await categoryController.getCategoryById(
+            selectedFromCategoryId!,
+          );
+        }
+
+        double bal;
+        final bhv = fromCat?.type?.behaviour;
+        if (bhv == TypeBehaviour.creditor || bhv == TypeBehaviour.debtor) {
+          // For creditor/debtor types show monthly balance up to selected date
+          bal = await categoryController.getBalanceByMonthUpToDate(
+            selectedFromCategoryId!,
+            selectedDate,
+          );
+        } else {
+          bal = await categoryController.getBalanceByDate(
+            selectedFromCategoryId!,
+            selectedDate,
+          );
+        }
 
         if (isEditing) {
           final t = widget.transaction!;
+          // Only adjust when the original transaction falls within the same month
+          // and on-or-before the selected date for month-up-to-date balances
+          final sameMonth =
+              t.date!.year == selectedDate.year &&
+              t.date!.month == selectedDate.month;
           if (t.fromCategoryId == selectedFromCategoryId &&
-              (t.date!.isBefore(selectedDate) ||
-                  DateUtils.isSameDay(t.date!, selectedDate))) {
+              (bhv == TypeBehaviour.creditor || bhv == TypeBehaviour.debtor
+                  ? sameMonth &&
+                        (t.date!.isBefore(selectedDate) ||
+                            DateUtils.isSameDay(t.date!, selectedDate))
+                  : (t.date!.isBefore(selectedDate) ||
+                        DateUtils.isSameDay(t.date!, selectedDate)))) {
             bal += t.amount!;
           }
         }
-        if (mounted) setState(() => _currentFromBalance = bal);
+        if (mounted) {
+          _currentFromBalance = bal;
+          _uiRefresh.value++;
+        }
       } catch (_) {
-        if (mounted) setState(() => _currentFromBalance = null);
+        if (mounted) {
+          _currentFromBalance = null;
+          _uiRefresh.value++;
+        }
       }
     }
 
     // 2. Fetch To Balance
     if (selectedToCategoryId == null) {
-      if (mounted) setState(() => _currentToBalance = null);
+      if (mounted) {
+        _currentToBalance = null;
+        _uiRefresh.value++;
+      }
     } else {
       try {
-        double bal = await categoryController.getBalanceByDate(
-          selectedToCategoryId!,
-          selectedDate,
-        );
+        // Determine behaviour for selected To category
+        CategoryModel? toCat;
+        try {
+          toCat = toCategories.firstWhere((c) => c.id == selectedToCategoryId);
+        } catch (_) {
+          toCat = await categoryController.getCategoryById(
+            selectedToCategoryId!,
+          );
+        }
+
+        double bal;
+        final toBhv = toCat?.type?.behaviour;
+        if (toBhv == TypeBehaviour.creditor || toBhv == TypeBehaviour.debtor) {
+          bal = await categoryController.getBalanceByMonthUpToDate(
+            selectedToCategoryId!,
+            selectedDate,
+          );
+        } else {
+          bal = await categoryController.getBalanceByDate(
+            selectedToCategoryId!,
+            selectedDate,
+          );
+        }
 
         if (isEditing) {
           final t = widget.transaction!;
+          final sameMonth =
+              t.date!.year == selectedDate.year &&
+              t.date!.month == selectedDate.month;
           if (t.toCategoryId == selectedToCategoryId &&
-              (t.date!.isBefore(selectedDate) ||
-                  DateUtils.isSameDay(t.date!, selectedDate))) {
+              (toBhv == TypeBehaviour.creditor || toBhv == TypeBehaviour.debtor
+                  ? sameMonth &&
+                        (t.date!.isBefore(selectedDate) ||
+                            DateUtils.isSameDay(t.date!, selectedDate))
+                  : (t.date!.isBefore(selectedDate) ||
+                        DateUtils.isSameDay(t.date!, selectedDate)))) {
             bal -= t.amount!;
           }
         }
-        if (mounted) setState(() => _currentToBalance = bal);
+        if (mounted) {
+          _currentToBalance = bal;
+          _uiRefresh.value++;
+        }
       } catch (_) {
-        if (mounted) setState(() => _currentToBalance = null);
+        if (mounted) {
+          _currentToBalance = null;
+          _uiRefresh.value++;
+        }
       }
     }
   }
@@ -218,10 +295,9 @@ class _TransactionFormState extends State<TransactionForm> {
       behaviours: [TypeBehaviour.general, TypeBehaviour.debtor],
     );
 
-    setState(() {
-      fromCategories = fromList;
-      toCategories = toList;
-    });
+    fromCategories = fromList;
+    toCategories = toList;
+    _uiRefresh.value++;
   }
 
   Future<void> pickDate() async {
@@ -246,7 +322,8 @@ class _TransactionFormState extends State<TransactionForm> {
       },
     );
     if (picked != null && picked != selectedDate) {
-      setState(() => selectedDate = picked);
+      selectedDate = picked;
+      _uiRefresh.value++;
       _updateBalances();
       _jumpToNextEmptyField();
     }
@@ -360,13 +437,12 @@ class _TransactionFormState extends State<TransactionForm> {
       isItemSelected: (cat) =>
           (isTo ? selectedToCategoryId : selectedFromCategoryId) == cat.id,
       onItemSelected: (cat) {
-        setState(() {
-          if (isTo) {
-            selectedToCategoryId = cat.id;
-          } else {
-            selectedFromCategoryId = cat.id;
-          }
-        });
+        if (isTo) {
+          selectedToCategoryId = cat.id;
+        } else {
+          selectedFromCategoryId = cat.id;
+        }
+        _uiRefresh.value++;
         _updateBalances();
         _jumpToNextEmptyField();
       },
@@ -380,13 +456,12 @@ class _TransactionFormState extends State<TransactionForm> {
         if (result != null) {
           await loadCategories();
           if (result is CategoryModel) {
-            setState(() {
-              if (isTo) {
-                selectedToCategoryId = result.id;
-              } else {
-                selectedFromCategoryId = result.id;
-              }
-            });
+            if (isTo) {
+              selectedToCategoryId = result.id;
+            } else {
+              selectedFromCategoryId = result.id;
+            }
+            _uiRefresh.value++;
           }
           if (!mounted) return;
           _jumpToNextEmptyField();
@@ -397,9 +472,8 @@ class _TransactionFormState extends State<TransactionForm> {
 
   Future<void> loadFieldOrder() async {
     final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      isFromOnLeft = prefs.getBool("is_from_on_left") ?? true;
-    });
+    isFromOnLeft = prefs.getBool("is_from_on_left") ?? true;
+    _uiRefresh.value++;
   }
 
   Future<void> saveFieldOrder(bool fromOnLeft) async {
@@ -408,7 +482,8 @@ class _TransactionFormState extends State<TransactionForm> {
   }
 
   void _swapFields() {
-    setState(() => isFromOnLeft = !isFromOnLeft);
+    isFromOnLeft = !isFromOnLeft;
+    _uiRefresh.value++;
     saveFieldOrder(isFromOnLeft);
   }
 
@@ -493,263 +568,279 @@ class _TransactionFormState extends State<TransactionForm> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return ValueListenableBuilder<int>(
+      valueListenable: _uiRefresh,
+      builder: (context, _, _) {
+        return Container(
+          decoration: BoxDecoration(
+            color: colorScheme.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildHeader(context),
+                const SizedBox(height: 24),
+                _buildAmountAndDateRow(context),
+                const SizedBox(height: 12),
+                _buildCategorySelection(context),
+                const SizedBox(height: 24),
+                _buildDescriptionField(context),
+                const SizedBox(height: 32),
+                _buildSaveButton(context),
+                const SizedBox(height: 10),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        Center(
+          child: Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: colorScheme.outlineVariant,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  isEditing ? "Edit Transaction" : "New Transaction",
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurface,
-                      ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded),
-                  style: IconButton.styleFrom(
-                    backgroundColor: colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.5),
-                    foregroundColor: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-
-            // Amount & Date in a Row
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: TextField(
-                    controller: amountController,
-                    focusNode: amountFocus,
-                    autofocus: true,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    textInputAction: TextInputAction.next,
-                    onSubmitted: (_) => _jumpToNextEmptyField(),
-                    style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                          color: colorScheme.onSurface,
-                        ),
-                    textAlign: TextAlign.start,
-                    decoration: InputDecoration(
-                      hintText: "0.00",
-                      prefixText: "₹ ",
-                      prefixStyle: Theme.of(context).textTheme.displayLarge?.copyWith(
-                        color: colorScheme.primary,
-                      ),
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      filled: false,
-                      hintStyle: TextStyle(
-                        color: colorScheme.onSurfaceVariant.withValues(
-                          alpha: 0.3,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 2,
-                  child: _buildSelectorCard(
-                    context,
-                    label: "Date",
-                    value:
-                        "${selectedDate.day} ${_getMonth(selectedDate.month)}",
-                    icon: Icons.calendar_today_rounded,
-                    onTap: pickDate,
-                    showChevron: false, // Hide chevron to save space
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            // From & To Selection
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: colorScheme.primaryContainer.withValues(
-                  alpha: isDark ? 0.15 : 0.4,
-                ),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: colorScheme.primary.withValues(alpha: 0.1),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _buildCategoryItem(
-                      context,
-                      isTo: !isFromOnLeft,
-                      currentBalance: isFromOnLeft
-                          ? _currentFromBalance
-                          : _currentToBalance,
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      CategoryModel? fromCat;
-                      CategoryModel? toCat;
-                      try {
-                        fromCat = fromCategories.firstWhere(
-                          (c) => c.id == selectedFromCategoryId,
-                        );
-                      } catch (_) {}
-                      try {
-                        toCat = toCategories.firstWhere(
-                          (c) => c.id == selectedToCategoryId,
-                        );
-                      } catch (_) {}
-
-                      bool fromIsGeneral =
-                          fromCat != null &&
-                          fromCat.type?.behaviour != TypeBehaviour.creditor &&
-                          fromCat.type?.behaviour != TypeBehaviour.debtor;
-                      bool toIsGeneral =
-                          toCat != null &&
-                          toCat.type?.behaviour != TypeBehaviour.creditor &&
-                          toCat.type?.behaviour != TypeBehaviour.debtor;
-
-                      if (fromIsGeneral && toIsGeneral) {
-                        final temp = selectedFromCategoryId;
-                        setState(() {
-                          selectedFromCategoryId = selectedToCategoryId;
-                          selectedToCategoryId = temp;
-                        });
-                        _updateBalances();
-                      } else {
-                        _swapFields();
-                      }
-                    },
-                    onDoubleTap: _swapFields,
-                    child: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: colorScheme.surface,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: colorScheme.primary.withValues(alpha: 0.2),
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.swap_horiz_rounded,
-                        color: colorScheme.primary,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: _buildCategoryItem(
-                      context,
-                      isTo: isFromOnLeft,
-                      currentBalance: isFromOnLeft
-                          ? _currentToBalance
-                          : _currentFromBalance,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Description
-            TextField(
-              controller: descriptionController,
-              focusNode: descFocus,
-              style: TextStyle(
-                fontFamily: 'Outfit',
+            Text(
+              isEditing ? "Edit Transaction" : "New Transaction",
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.bold,
                 color: colorScheme.onSurface,
               ),
-              decoration: InputDecoration(
-                labelText: "Description",
-                hintText: "What was this for?",
-                prefixIcon: Icon(
-                  Icons.notes_rounded,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-                filled: true,
-                fillColor: colorScheme.surfaceContainerHighest.withValues(
-                  alpha: 0.3,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,
-                ),
-                labelStyle: TextStyle(color: colorScheme.onSurfaceVariant),
-                hintStyle: TextStyle(
-                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-                ),
-              ),
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) {
-                if (isFormValid) {
-                  saveTransaction();
-                }
-              },
             ),
-            const SizedBox(height: 32),
-
-            SizedBox(
-              height: 56,
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: isFormValid ? saveTransaction : null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: colorScheme.primary,
-                  foregroundColor: colorScheme.onPrimary,
-                  disabledBackgroundColor: colorScheme.onSurface.withValues(
-                    alpha: 0.12,
-                  ),
-                  disabledForegroundColor: colorScheme.onSurface.withValues(
-                    alpha: 0.38,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  elevation: 0,
+            IconButton(
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.close_rounded),
+              style: IconButton.styleFrom(
+                backgroundColor: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.5,
                 ),
-                child: Text(
-                  isEditing ? "Update Transaction" : "Save Transaction",
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onPrimary,
-                      ),
-                ),
+                foregroundColor: colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 10),
           ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAmountAndDateRow(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          flex: 3,
+          child: TextField(
+            controller: amountController,
+            focusNode: amountFocus,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            textInputAction: TextInputAction.next,
+            onSubmitted: (_) => _jumpToNextEmptyField(),
+            style: Theme.of(context).textTheme.displayLarge?.copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+            textAlign: TextAlign.start,
+            decoration: InputDecoration(
+              hintText: "0.00",
+              prefixText: "₹ ",
+              prefixStyle: Theme.of(context).textTheme.displayLarge?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
+              hintStyle: TextStyle(
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          flex: 2,
+          child: _buildSelectorCard(
+            context,
+            label: "Date",
+            value: "${selectedDate.day} ${_getMonth(selectedDate.month)}",
+            icon: Icons.calendar_today_rounded,
+            onTap: pickDate,
+            showChevron: false, // Hide chevron to save space
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCategorySelection(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colorScheme.primaryContainer.withValues(
+          alpha: isDark ? 0.15 : 0.4,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colorScheme.primary.withValues(alpha: 0.1)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _buildCategoryItem(
+              context,
+              isTo: !isFromOnLeft,
+              currentBalance: isFromOnLeft
+                  ? _currentFromBalance
+                  : _currentToBalance,
+            ),
+          ),
+          GestureDetector(
+            onTap: () {
+              CategoryModel? fromCat;
+              CategoryModel? toCat;
+              try {
+                fromCat = fromCategories.firstWhere(
+                  (c) => c.id == selectedFromCategoryId,
+                );
+              } catch (_) {}
+              try {
+                toCat = toCategories.firstWhere(
+                  (c) => c.id == selectedToCategoryId,
+                );
+              } catch (_) {}
+
+              bool fromIsGeneral =
+                  fromCat != null &&
+                  fromCat.type?.behaviour != TypeBehaviour.creditor &&
+                  fromCat.type?.behaviour != TypeBehaviour.debtor;
+              bool toIsGeneral =
+                  toCat != null &&
+                  toCat.type?.behaviour != TypeBehaviour.creditor &&
+                  toCat.type?.behaviour != TypeBehaviour.debtor;
+
+              if (fromIsGeneral && toIsGeneral) {
+                final temp = selectedFromCategoryId;
+                selectedFromCategoryId = selectedToCategoryId;
+                selectedToCategoryId = temp;
+                _uiRefresh.value++;
+                _updateBalances();
+              } else {
+                _swapFields();
+              }
+            },
+            onDoubleTap: _swapFields,
+            child: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: colorScheme.surface,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: colorScheme.primary.withValues(alpha: 0.2),
+                ),
+              ),
+              child: Icon(
+                Icons.swap_horiz_rounded,
+                color: colorScheme.primary,
+                size: 20,
+              ),
+            ),
+          ),
+          Expanded(
+            child: _buildCategoryItem(
+              context,
+              isTo: isFromOnLeft,
+              currentBalance: isFromOnLeft
+                  ? _currentToBalance
+                  : _currentFromBalance,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDescriptionField(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return TextField(
+      controller: descriptionController,
+      focusNode: descFocus,
+      style: TextStyle(fontFamily: 'Outfit', color: colorScheme.onSurface),
+      decoration: InputDecoration(
+        labelText: "Description",
+        hintText: "What was this for?",
+        prefixIcon: Icon(
+          Icons.notes_rounded,
+          color: colorScheme.onSurfaceVariant,
+        ),
+        filled: true,
+        fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        labelStyle: TextStyle(color: colorScheme.onSurfaceVariant),
+        hintStyle: TextStyle(
+          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+        ),
+      ),
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) {
+        if (isFormValid) {
+          saveTransaction();
+        }
+      },
+    );
+  }
+
+  Widget _buildSaveButton(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: 56,
+      width: double.infinity,
+      child: ElevatedButton(
+        onPressed: isFormValid ? saveTransaction : null,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: colorScheme.primary,
+          foregroundColor: colorScheme.onPrimary,
+          disabledBackgroundColor: colorScheme.onSurface.withValues(
+            alpha: 0.12,
+          ),
+          disabledForegroundColor: colorScheme.onSurface.withValues(
+            alpha: 0.38,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          elevation: 0,
+        ),
+        child: Text(
+          isEditing ? "Update Transaction" : "Save Transaction",
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: colorScheme.onPrimary,
+          ),
         ),
       ),
     );
@@ -784,17 +875,17 @@ class _TransactionFormState extends State<TransactionForm> {
                   Text(
                     label,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant.withValues(
-                            alpha: 0.7,
-                          ),
-                        ),
+                      color: colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.7,
+                      ),
+                    ),
                   ),
                   Text(
                     value,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
-                        ),
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onSurface,
+                    ),
                   ),
                 ],
               ),
@@ -840,9 +931,9 @@ class _TransactionFormState extends State<TransactionForm> {
           Text(
             isTo ? "To" : "From",
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: colorScheme.primary,
-                  fontWeight: FontWeight.w500,
-                ),
+              color: colorScheme.primary,
+              fontWeight: FontWeight.w500,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
@@ -851,22 +942,22 @@ class _TransactionFormState extends State<TransactionForm> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: cat == null
-                      ? colorScheme.onSurfaceVariant.withValues(alpha: 0.5)
-                      : colorScheme.onSurface,
-                ),
+              fontWeight: FontWeight.bold,
+              color: cat == null
+                  ? colorScheme.onSurfaceVariant.withValues(alpha: 0.5)
+                  : colorScheme.onSurface,
+            ),
           ),
           if (cat != null) ...[
             const SizedBox(height: 4),
             Text(
               "₹${CurrencyFormatter.format(currentBalance ?? 0.0)}",
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: shouldShowRed
-                        ? colorScheme.error
-                        : colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                  ),
+                fontWeight: FontWeight.bold,
+                color: shouldShowRed
+                    ? colorScheme.error
+                    : colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+              ),
             ),
           ],
         ],
@@ -900,6 +991,7 @@ class _TransactionFormState extends State<TransactionForm> {
     fromFocus.dispose();
     toFocus.dispose();
     descFocus.dispose();
+    _uiRefresh.dispose();
     super.dispose();
   }
 }

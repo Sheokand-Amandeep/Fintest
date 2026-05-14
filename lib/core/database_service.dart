@@ -1,9 +1,16 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
+/// A service class that handles SQLite database initialization and management.
+/// 
+/// This class follows the singleton pattern to ensure only one database instance exists
+/// throughout the application lifecycle.
 class DatabaseService {
   static Database? _database;
 
+  /// Returns the singleton database instance.
+  /// 
+  /// If the database is not initialized, it triggers the initialization process.
   static Future<Database> get database async {
     if (_database != null) {
       return _database!;
@@ -13,6 +20,16 @@ class DatabaseService {
     return _database!;
   }
 
+  /// Testing helper: allow tests to inject an in-memory database.
+  /// 
+  /// This is useful for unit testing database-dependent logic without affecting the actual file.
+  static Future<void> setTestDatabase(Database db) async {
+    _database = db;
+  }
+
+  /// Initializes the SQLite database.
+  /// 
+  /// Sets the database path, version, and configures foreign keys.
   static Future<Database> _initDatabase() async {
     String dbPath = await getDatabasesPath();
     String path = join(dbPath, 'app_database_v2.db');
@@ -23,11 +40,16 @@ class DatabaseService {
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
+        // Enforce foreign key constraints.
         await db.execute('PRAGMA foreign_keys = ON');
       },
     );
   }
 
+  /// Creates indexes on frequently queried columns to improve performance.
+  /// 
+  /// Indexes are created for active status, dates, and category references to speed up
+  /// balance calculations and transaction filtering.
   static Future<void> _createIndexes(Database db) async {
     // Transactions: indexed for active + date filtering (used in every balance/PNL query)
     await db.execute(
@@ -51,7 +73,11 @@ class DatabaseService {
     );
   }
 
+  /// Callback function triggered when the database is created for the first time.
+  /// 
+  /// Defines the schema for 'type', 'category', and 'transactions' tables.
   static Future<void> _onCreate(Database db, int version) async {
+    // Table for transaction types (e.g., Asset, Liability, Income, Expense).
     await db.execute('''
       CREATE TABLE type (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -62,6 +88,7 @@ class DatabaseService {
       )
     ''');
 
+    // Table for categories (e.g., Groceries, Salary, Savings).
     await db.execute('''
       CREATE TABLE category (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -75,6 +102,7 @@ class DatabaseService {
       )
     ''');
 
+    // Table for individual financial transactions.
     await db.execute('''
       CREATE TABLE transactions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -95,9 +123,15 @@ class DatabaseService {
     await _createIndexes(db);
   }
 
+  /// Callback function triggered when the database version is upgraded.
+  /// 
+  /// Handles migrations and schema changes between versions.
   static Future<void> _onUpgrade(
     Database db,
     int oldVersion,
     int newVersion,
-  ) async {}
+  ) async {
+    // Implement migration logic here when upgrading database versions.
+  }
 }
+

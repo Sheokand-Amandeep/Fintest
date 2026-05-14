@@ -1,13 +1,31 @@
 import '../type/type_model.dart';
 
+/// Represents a financial category in the application (e.g., Groceries, Rent, Salary).
+/// 
+/// Categories are linked to a [TypeModel] which determines their financial behavior.
 class CategoryModel {
+  /// Unique identifier for the category in the database.
   int? id;
+
+  /// Human-readable name of the category.
   String? name;
+
+  /// Reference to the associated transaction type ID.
   int? typeId;
-  TypeModel? type; // Populated via join or separate query
+
+  /// The fully populated [TypeModel] object, often loaded via a JOIN operation.
+  TypeModel? type;
+
+  /// Additional notes or details about the category.
   String? description;
+
+  /// Whether the category is currently active and selectable in the UI.
   bool? isActive;
+
+  /// The timestamp when the category was first created.
   DateTime? createdAt;
+
+  /// The timestamp when the category was last modified.
   DateTime? updatedAt;
 
   CategoryModel({
@@ -21,6 +39,7 @@ class CategoryModel {
     this.updatedAt,
   });
 
+  /// Converts the [CategoryModel] instance into a [Map] for database storage.
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -34,6 +53,9 @@ class CategoryModel {
     };
   }
 
+  /// Creates a [CategoryModel] instance from a database [Map].
+  /// 
+  /// Also handles nested [TypeModel] data if it's present in the map (e.g., from a JOIN query).
   factory CategoryModel.fromMap(Map<String, dynamic> map) {
     return CategoryModel(
       id: map['id'],
@@ -51,3 +73,4 @@ class CategoryModel {
     );
   }
 }
+

@@ -62,6 +62,11 @@ class _CategoryListState extends State<CategoryList> {
   final TypeController typeController = TypeController();
   final GlobalKey _fabKey = GlobalKey();
   final ScrollController _scrollController = ScrollController();
+  late final ValueNotifier<
+    Future<({List<CategoryModel> categories, Map<int, double> balances})>
+  >
+  _dataFutureNotifier;
+  late final ValueNotifier<Future<double>?> _netFutureNotifier;
 
   void _showTypeDeleteDialog(TypeModel type) {
     showDialog(
@@ -102,18 +107,31 @@ class _CategoryListState extends State<CategoryList> {
       widget.allowedBehaviours?.contains(TypeBehaviour.debtor) == true &&
       widget.allowedBehaviours?.contains(TypeBehaviour.creditor) == true;
 
-  late Future<({List<CategoryModel> categories, Map<int, double> balances})>
-  _dataFuture;
-
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _dataFutureNotifier = ValueNotifier(_fetchAndFilterData());
+    _netFutureNotifier = ValueNotifier(_isPnlView ? _fetchNet() : null);
     widget.settingsController.addListener(_onSettingsChanged);
   }
 
   void _loadData() {
-    _dataFuture = _fetchAndFilterData();
+    _dataFutureNotifier.value = _fetchAndFilterData();
+    _netFutureNotifier.value = _isPnlView ? _fetchNet() : null;
+  }
+
+  Future<double> _fetchNet() async {
+    double net = 0;
+    final behaviours = [TypeBehaviour.creditor, TypeBehaviour.debtor];
+    for (var b in behaviours) {
+      final val = await controller.getBalanceByBehaviour(
+        b,
+        month: widget.settingsController.pnlMonth,
+      );
+      if (b == TypeBehaviour.creditor) net += val;
+      if (b == TypeBehaviour.debtor) net -= val;
+    }
+    return net;
   }
 
   Future<({List<CategoryModel> categories, Map<int, double> balances})>
@@ -150,21 +168,18 @@ class _CategoryListState extends State<CategoryList> {
   void dispose() {
     widget.settingsController.removeListener(_onSettingsChanged);
     _scrollController.dispose();
+    _dataFutureNotifier.dispose();
+    _netFutureNotifier.dispose();
     super.dispose();
   }
 
   void _onSettingsChanged() {
-    if (mounted) {
-      setState(() {
-        _loadData();
-      });
-    }
+    if (!mounted) return;
+    _loadData();
   }
 
   Future<void> _refreshData() async {
-    setState(() {
-      _loadData();
-    });
+    _loadData();
   }
 
   double _totalVisibleBalance(
@@ -244,254 +259,77 @@ class _CategoryListState extends State<CategoryList> {
   Widget build(BuildContext context) {
     return Scaffold(
       body:
-          FutureBuilder<
-            ({List<CategoryModel> categories, Map<int, double> balances})
+          ValueListenableBuilder<
+            Future<
+              ({List<CategoryModel> categories, Map<int, double> balances})
+            >
           >(
-            future: _dataFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (snapshot.hasError) {
-                return Center(child: Text("Error: ${snapshot.error}"));
-              }
-              if (!snapshot.hasData || (snapshot.data!.categories.isEmpty)) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+            valueListenable: _dataFutureNotifier,
+            builder: (context, future, _) {
+              return FutureBuilder<
+                ({List<CategoryModel> categories, Map<int, double> balances})
+              >(
+                future: future,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (snapshot.hasError) {
+                    return Center(child: Text("Error: ${snapshot.error}"));
+                  }
+                  if (!snapshot.hasData ||
+                      (snapshot.data!.categories.isEmpty)) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.account_balance_wallet_outlined,
+                            size: 64,
+                            color: Colors.grey[300],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            _isPnlView
+                                ? "No transactions found for this month"
+                                : "No active categories with balance found",
+                            style: TextStyle(
+                              fontFamily: 'Outfit',
+                              fontSize: 16,
+                              color: Colors.grey[600],
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          if (!_isPnlView) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              "Add transactions or check your hidden items",
+                              style: TextStyle(
+                                fontFamily: 'Outfit',
+                                fontSize: 14,
+                                color: Colors.grey[400],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  }
+                  final categories = snapshot.data!.categories;
+                  final balances = snapshot.data!.balances;
+                  final grouped = controller.groupCategories(
+                    categories,
+                    isPnlView: _isPnlView,
+                  );
+
+                  return ListView(
+                    controller: _scrollController,
+                    primary: false,
+                    padding: EdgeInsets.zero,
                     children: [
-                      Icon(
-                        Icons.account_balance_wallet_outlined,
-                        size: 64,
-                        color: Colors.grey[300],
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        _isPnlView
-                            ? "No transactions found for this month"
-                            : "No active categories with balance found",
-                        style: TextStyle(
-                          fontFamily: 'Outfit',
-                          fontSize: 16,
-                          color: Colors.grey[600],
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      if (!_isPnlView) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          "Add transactions or check your hidden items",
-                          style: TextStyle(
-                            fontFamily: 'Outfit',
-                            fontSize: 14,
-                            color: Colors.grey[400],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                );
-              }
-              final categories = snapshot.data!.categories;
-              final balances = snapshot.data!.balances;
-              final grouped = controller.groupCategories(
-                categories,
-                isPnlView: _isPnlView,
-              );
-
-              return ListView(
-                controller: _scrollController,
-                primary: false,
-                padding: EdgeInsets.zero,
-                children: [
-                  if (grouped.isEmpty)
-                    CategoryListView(
-                      categories: categories,
-                      balances: balances,
-                      settingsController: widget.settingsController,
-                      onRefresh: _refreshData,
-                      isPnlView: _isPnlView,
-                      detailBalanceScope: _isPnlView
-                          ? CategoryBalanceScope.month(
-                              widget.settingsController.pnlMonth,
-                            )
-                          : CategoryBalanceScope.upToDate(
-                              widget.settingsController.balanceDate,
-                            ),
-                      hideZeroBalance: true,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                    )
-                  else
-                    ...grouped.entries.expand((entry) {
-                      final type = entry.key;
-                      final items = entry.value;
-                      final visibleTotal = _totalVisibleBalance(
-                        items,
-                        balances,
-                      );
-
-                      return [
-                        SizedBox(
-                          height: _TypeHeaderDelegate._height,
-                          child: Dismissible(
-                            key: ValueKey('type_header_${type.id}'),
-                            background: Container(
-                              margin: const EdgeInsets.only(top: 4, bottom: 1),
-                              decoration: BoxDecoration(
-                                color: AppColors.green.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              alignment: Alignment.centerLeft,
-                              padding: const EdgeInsets.only(left: 20),
-                              child: const Icon(
-                                Icons.edit,
-                                color: AppColors.green,
-                              ),
-                            ),
-                            secondaryBackground: Container(
-                              margin: const EdgeInsets.only(top: 4, bottom: 1),
-                              decoration: BoxDecoration(
-                                color: Colors.orange.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.only(right: 20),
-                              child: Icon(
-                                type.isActive == false
-                                    ? Icons.visibility
-                                    : Icons.block,
-                                color: Colors.orange,
-                              ),
-                            ),
-                            confirmDismiss: (direction) async {
-                              if (direction == DismissDirection.startToEnd) {
-                                final result = await Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => TypeForm(type: type),
-                                  ),
-                                );
-                                if (result != null) _refreshData();
-                                return false;
-                              } else {
-                                await _toggleTypeActive(type);
-                                return true;
-                              }
-                            },
-                            child: InkWell(
-                              onTap: () async {
-                                await Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => TypeDetail(
-                                      type: type,
-                                      settingsController:
-                                          widget.settingsController,
-                                    ),
-                                  ),
-                                );
-                                _refreshData();
-                              },
-                              onLongPress: () => _showTypeDeleteDialog(type),
-                              borderRadius: BorderRadius.circular(10),
-                              child: Container(
-                                margin: const EdgeInsets.only(
-                                  top: 4,
-                                  bottom: 1,
-                                  left: 1,
-                                  right: 1,
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.grey.withValues(alpha: 0.05),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border(
-                                    left: BorderSide(
-                                      color: AppStyles.getTypeColor(
-                                        type.behaviour,
-                                        isMyAccount: type.isMyAccount == true,
-                                      ),
-                                      width: 4,
-                                    ),
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          AppStyles.getTypeIcon(
-                                            type.behaviour,
-                                            isMyAccount:
-                                                type.isMyAccount == true,
-                                          ),
-                                          size: 16,
-                                          color: AppStyles.getTypeColor(
-                                            type.behaviour,
-                                            isMyAccount:
-                                                type.isMyAccount == true,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          (type.name ?? "UNKNOWN")
-                                              .toUpperCase(),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelLarge
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w900,
-                                                letterSpacing: 1.5,
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .onSurface
-                                                    .withValues(alpha: 0.6),
-                                              ),
-                                        ),
-                                        if (type.isActive == false) ...[
-                                          const SizedBox(width: 8),
-                                          const Icon(
-                                            Icons.visibility_off_outlined,
-                                            color: Colors.orange,
-                                            size: 14,
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                    Builder(
-                                      builder: (context) {
-                                        final behaviorColor =
-                                            AppStyles.getTypeColor(
-                                              type.behaviour,
-                                              isMyAccount:
-                                                  type.isMyAccount == true,
-                                            );
-                                        return Text(
-                                          "TOTAL: ₹${CurrencyFormatter.format(visibleTotal)}",
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelLarge
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w900,
-                                                color: behaviorColor,
-                                              ),
-                                        );
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                      if (grouped.isEmpty)
                         CategoryListView(
-                          categories: items,
+                          categories: categories,
                           balances: balances,
                           settingsController: widget.settingsController,
                           onRefresh: _refreshData,
@@ -506,89 +344,288 @@ class _CategoryListState extends State<CategoryList> {
                           hideZeroBalance: true,
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
-                        ),
-                      ];
-                    }),
-                  if (_isPnlView)
-                    FutureBuilder<double>(
-                      future: () async {
-                        double net = 0;
-                        final behaviours = [
-                          TypeBehaviour.creditor,
-                          TypeBehaviour.debtor,
-                        ];
-                        for (var b in behaviours) {
-                          final val = await controller.getBalanceByBehaviour(
-                            b,
-                            month: widget.settingsController.pnlMonth,
+                        )
+                      else
+                        ...grouped.entries.expand((entry) {
+                          final type = entry.key;
+                          final items = entry.value;
+                          final visibleTotal = _totalVisibleBalance(
+                            items,
+                            balances,
                           );
-                          // In our logic:
-                          // creditor (Income) is positive
-                          // debtor (Expense) is positive
-                          // So Net = Income - Expense
-                          if (b == TypeBehaviour.creditor) net += val;
-                          if (b == TypeBehaviour.debtor) net -= val;
-                        }
-                        return net;
-                      }(),
-                      builder: (context, snapshot) {
-                        if (!snapshot.hasData) return const SizedBox();
-                        final net = snapshot.data!;
-                        return Container(
-                          margin: const EdgeInsets.only(
-                            left: 16,
-                            right: 16,
-                            top: 24,
-                            bottom: 8,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: (net >= 0 ? AppColors.green : AppColors.red)
-                                .withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color:
-                                  (net >= 0 ? AppColors.green : AppColors.red)
-                                      .withValues(alpha: 0.2),
+
+                          return [
+                            SizedBox(
+                              height: _TypeHeaderDelegate._height,
+                              child: Dismissible(
+                                key: ValueKey('type_header_${type.id}'),
+                                background: Container(
+                                  margin: const EdgeInsets.only(
+                                    top: 4,
+                                    bottom: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.green.withValues(
+                                      alpha: 0.1,
+                                    ),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  alignment: Alignment.centerLeft,
+                                  padding: const EdgeInsets.only(left: 20),
+                                  child: const Icon(
+                                    Icons.edit,
+                                    color: AppColors.green,
+                                  ),
+                                ),
+                                secondaryBackground: Container(
+                                  margin: const EdgeInsets.only(
+                                    top: 4,
+                                    bottom: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.orange.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  alignment: Alignment.centerRight,
+                                  padding: const EdgeInsets.only(right: 20),
+                                  child: Icon(
+                                    type.isActive == false
+                                        ? Icons.visibility
+                                        : Icons.block,
+                                    color: Colors.orange,
+                                  ),
+                                ),
+                                confirmDismiss: (direction) async {
+                                  if (direction ==
+                                      DismissDirection.startToEnd) {
+                                    final result = await Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => TypeForm(type: type),
+                                      ),
+                                    );
+                                    if (result != null) _refreshData();
+                                    return false;
+                                  } else {
+                                    await _toggleTypeActive(type);
+                                    return true;
+                                  }
+                                },
+                                child: InkWell(
+                                  onTap: () async {
+                                    await Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => TypeDetail(
+                                          type: type,
+                                          settingsController:
+                                              widget.settingsController,
+                                        ),
+                                      ),
+                                    );
+                                    _refreshData();
+                                  },
+                                  onLongPress: () =>
+                                      _showTypeDeleteDialog(type),
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Container(
+                                    margin: const EdgeInsets.only(
+                                      top: 4,
+                                      bottom: 1,
+                                      left: 1,
+                                      right: 1,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.grey.withValues(
+                                        alpha: 0.05,
+                                      ),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border(
+                                        left: BorderSide(
+                                          color: AppStyles.getTypeColor(
+                                            type.behaviour,
+                                            isMyAccount:
+                                                type.isMyAccount == true,
+                                          ),
+                                          width: 4,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Icon(
+                                              AppStyles.getTypeIcon(
+                                                type.behaviour,
+                                                isMyAccount:
+                                                    type.isMyAccount == true,
+                                              ),
+                                              size: 16,
+                                              color: AppStyles.getTypeColor(
+                                                type.behaviour,
+                                                isMyAccount:
+                                                    type.isMyAccount == true,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              (type.name ?? "UNKNOWN")
+                                                  .toUpperCase(),
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .labelLarge
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.w900,
+                                                    letterSpacing: 1.5,
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .onSurface
+                                                        .withValues(alpha: 0.6),
+                                                  ),
+                                            ),
+                                            if (type.isActive == false) ...[
+                                              const SizedBox(width: 8),
+                                              const Icon(
+                                                Icons.visibility_off_outlined,
+                                                color: Colors.orange,
+                                                size: 14,
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                        Builder(
+                                          builder: (context) {
+                                            final behaviorColor =
+                                                AppStyles.getTypeColor(
+                                                  type.behaviour,
+                                                  isMyAccount:
+                                                      type.isMyAccount == true,
+                                                );
+                                            return Text(
+                                              "TOTAL: ₹${CurrencyFormatter.format(visibleTotal)}",
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .labelLarge
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.w900,
+                                                    color: behaviorColor,
+                                                  ),
+                                            );
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                "MONTH NET",
-                                style: Theme.of(context).textTheme.labelLarge
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 1,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface
-                                          .withValues(alpha: 0.5),
+                            CategoryListView(
+                              categories: items,
+                              balances: balances,
+                              settingsController: widget.settingsController,
+                              onRefresh: _refreshData,
+                              isPnlView: _isPnlView,
+                              detailBalanceScope: _isPnlView
+                                  ? CategoryBalanceScope.month(
+                                      widget.settingsController.pnlMonth,
+                                    )
+                                  : CategoryBalanceScope.upToDate(
+                                      widget.settingsController.balanceDate,
                                     ),
-                              ),
-                              Text(
-                                "₹${CurrencyFormatter.format(net)}",
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .headlineMedium
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.w900,
-                                      color: net >= 0
-                                          ? AppColors.green
-                                          : AppColors.red,
+                              hideZeroBalance: true,
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                            ),
+                          ];
+                        }),
+                      if (_isPnlView)
+                        ValueListenableBuilder<Future<double>?>(
+                          valueListenable: _netFutureNotifier,
+                          builder: (context, netFuture, _) {
+                            if (netFuture == null) return const SizedBox();
+                            return FutureBuilder<double>(
+                              future: netFuture,
+                              builder: (context, snapshot) {
+                                if (snapshot.connectionState ==
+                                    ConnectionState.waiting) {
+                                  return const SizedBox();
+                                }
+                                if (!snapshot.hasData) return const SizedBox();
+                                final net = snapshot.data!;
+                                return Container(
+                                  margin: const EdgeInsets.only(
+                                    left: 16,
+                                    right: 16,
+                                    top: 24,
+                                    bottom: 8,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                    vertical: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        (net >= 0
+                                                ? AppColors.green
+                                                : AppColors.red)
+                                            .withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color:
+                                          (net >= 0
+                                                  ? AppColors.green
+                                                  : AppColors.red)
+                                              .withValues(alpha: 0.2),
                                     ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  const SizedBox(height: 48),
-                ],
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        "MONTH NET",
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelLarge
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w900,
+                                              letterSpacing: 1,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurface
+                                                  .withValues(alpha: 0.5),
+                                            ),
+                                      ),
+                                      Text(
+                                        "₹${CurrencyFormatter.format(net)}",
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .headlineMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w900,
+                                              color: net >= 0
+                                                  ? AppColors.green
+                                                  : AppColors.red,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      const SizedBox(height: 48),
+                    ],
+                  );
+                },
               );
             },
           ),

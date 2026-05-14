@@ -31,6 +31,7 @@ class _CategoryFormState extends State<CategoryForm> {
   TypeModel? selectedType;
   bool nameExists = false;
   Timer? _debounce;
+  late final ValueNotifier<int> _uiRefresh;
 
   final FocusNode nameFocus = FocusNode();
   final FocusNode typeFocus = FocusNode();
@@ -57,20 +58,20 @@ class _CategoryFormState extends State<CategoryForm> {
     selectedType = widget.category?.type ?? widget.initialType;
     descriptionController = TextEditingController(text: initialDesc);
 
+    _uiRefresh = ValueNotifier<int>(0);
     _loadTypes();
   }
 
   Future<void> _loadTypes() async {
     final types = await typeController.getTypes();
-    setState(() {
-      availableTypes = types;
-      if (isEditing && selectedType == null && initialTypeId != null) {
-        selectedType = types.firstWhere(
-          (t) => t.id == initialTypeId,
-          orElse: () => types.first,
-        );
-      }
-    });
+    availableTypes = types;
+    if (isEditing && selectedType == null && initialTypeId != null) {
+      selectedType = types.firstWhere(
+        (t) => t.id == initialTypeId,
+        orElse: () => types.first,
+      );
+    }
+    _uiRefresh.value++;
   }
 
   bool _isDirty() {
@@ -194,16 +195,16 @@ class _CategoryFormState extends State<CategoryForm> {
                 children: [
                   Text(
                     label,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: Colors.grey[600],
-                        ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(color: Colors.grey[600]),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     value,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ],
               ),
@@ -264,110 +265,118 @@ class _CategoryFormState extends State<CategoryForm> {
           Navigator.of(context).pop();
         }
       },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(
-            isEditing ? "Edit Category" : "Add Category",
-            style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold),
+      child: ValueListenableBuilder<int>(
+        valueListenable: _uiRefresh,
+        builder: (context, _, _) => Scaffold(
+          appBar: AppBar(
+            title: Text(
+              isEditing ? "Edit Category" : "Add Category",
+              style: TextStyle(
+                fontFamily: 'Outfit',
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            elevation: 0,
           ),
-          elevation: 0,
-        ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 120),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(
-                controller: nameController,
-                focusNode: nameFocus,
-                textInputAction: TextInputAction.next,
-                onSubmitted: (_) {
-                  _jumpToNextEmptyField();
-                },
-                onChanged: (value) {
-                  if (_debounce?.isActive ?? false) _debounce!.cancel();
-                  _debounce = Timer(
-                    const Duration(milliseconds: 400),
-                    () async {
-                      String name = capitalize(value.trim());
-                      if (name.isEmpty) {
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 120),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: nameController,
+                  focusNode: nameFocus,
+                  textInputAction: TextInputAction.next,
+                  onSubmitted: (_) {
+                    _jumpToNextEmptyField();
+                  },
+                  onChanged: (value) {
+                    if (_debounce?.isActive ?? false) _debounce!.cancel();
+                    _debounce = Timer(
+                      const Duration(milliseconds: 400),
+                      () async {
+                        String name = capitalize(value.trim());
+                        if (name.isEmpty) {
+                          if (!mounted) return;
+                          nameExists = false;
+                          _uiRefresh.value++;
+                          return;
+                        }
+                        bool exists = await controller.categoryExists(
+                          name,
+                          excludeId: widget.category?.id,
+                        );
                         if (!mounted) return;
-                        setState(() => nameExists = false);
-                        return;
-                      }
-                      bool exists = await controller.categoryExists(
-                        name,
-                        excludeId: widget.category?.id,
-                      );
-                      if (!mounted) return;
-                      setState(() => nameExists = exists);
-                    },
-                  );
-                },
-                decoration: InputDecoration(
-                  labelText: "Category Name",
-                  hintText: "e.g. Salary, Groceries",
-                  errorText: nameExists ? "Category already exists" : null,
-                  prefixIcon: const Icon(Icons.label_outline),
+                        nameExists = exists;
+                        _uiRefresh.value++;
+                      },
+                    );
+                  },
+                  decoration: InputDecoration(
+                    labelText: "Category Name",
+                    hintText: "e.g. Salary, Groceries",
+                    errorText: nameExists ? "Category already exists" : null,
+                    prefixIcon: const Icon(Icons.label_outline),
+                  ),
+                  style: TextStyle(fontFamily: 'Outfit'),
+                  autofocus: true,
                 ),
-                style: TextStyle(fontFamily: 'Outfit'),
-                autofocus: true,
-              ),
-              const SizedBox(height: 20),
-              _buildFieldSelector(
-                label: "Category Type",
-                value: selectedType?.name ?? "Select Type",
-                icon: Icons.category_outlined,
-                onTap: _showTypeSelector,
-              ),
-              const SizedBox(height: 20),
+                const SizedBox(height: 20),
+                _buildFieldSelector(
+                  label: "Category Type",
+                  value: selectedType?.name ?? "Select Type",
+                  icon: Icons.category_outlined,
+                  onTap: _showTypeSelector,
+                ),
+                const SizedBox(height: 20),
 
-              const SizedBox(height: 20),
-              TextField(
-                controller: descriptionController,
-                focusNode: descFocus,
-                maxLines: 3,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) {
-                  if (!nameExists &&
-                      selectedType != null &&
-                      nameController.text.trim().isNotEmpty) {
-                    saveCategory();
-                  }
-                },
-                decoration: const InputDecoration(
-                  labelText: "Description (Optional)",
-                  hintText: "Add some notes about this category...",
-                  prefixIcon: Icon(Icons.description_outlined),
-                  alignLabelWithHint: true,
+                const SizedBox(height: 20),
+                TextField(
+                  controller: descriptionController,
+                  focusNode: descFocus,
+                  maxLines: 3,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) {
+                    if (!nameExists &&
+                        selectedType != null &&
+                        nameController.text.trim().isNotEmpty) {
+                      saveCategory();
+                    }
+                  },
+                  decoration: const InputDecoration(
+                    labelText: "Description (Optional)",
+                    hintText: "Add some notes about this category...",
+                    prefixIcon: Icon(Icons.description_outlined),
+                    alignLabelWithHint: true,
+                  ),
+                  style: TextStyle(fontFamily: 'Outfit'),
                 ),
-                style: TextStyle(fontFamily: 'Outfit'),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        bottomNavigationBar: AnimatedPadding(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
-          padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            bottom: MediaQuery.of(context).viewInsets.bottom > 0
-                ? MediaQuery.of(context).viewInsets.bottom + 12
-                : 24,
-            top: 8,
-          ),
-          child: SafeArea(
-            top: false,
-            child: ElevatedButton(
-              onPressed: (nameExists || selectedType == null)
-                  ? null
-                  : saveCategory,
-              child: Text(
-                isEditing ? "Update Category" : "Create Category",
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+          bottomNavigationBar: AnimatedPadding(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            padding: EdgeInsets.only(
+              left: 24,
+              right: 24,
+              bottom: MediaQuery.of(context).viewInsets.bottom > 0
+                  ? MediaQuery.of(context).viewInsets.bottom + 12
+                  : 24,
+              top: 8,
+            ),
+            child: SafeArea(
+              top: false,
+              child: ElevatedButton(
+                onPressed: (nameExists || selectedType == null)
+                    ? null
+                    : saveCategory,
+                child: Text(
+                  isEditing ? "Update Category" : "Create Category",
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
             ),
           ),
@@ -385,6 +394,7 @@ class _CategoryFormState extends State<CategoryForm> {
     typeFocus.dispose();
     valueFocus.dispose();
     descFocus.dispose();
+    _uiRefresh.dispose();
     super.dispose();
   }
 }
