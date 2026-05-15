@@ -2,16 +2,19 @@ import 'package:flutter/material.dart';
 import 'transactions_controller.dart';
 import 'transactions_form.dart';
 import '../../core/settings_controller.dart';
+import '../../core/auth_controller.dart';
 import 'transaction_list_view.dart';
 
 class TransactionList extends StatefulWidget {
   final SettingsController settingsController;
+  final AuthController authController;
   final DateTime? startDate;
   final DateTime? endDate;
 
   const TransactionList({
     super.key,
     required this.settingsController,
+    required this.authController,
     this.startDate,
     this.endDate,
   });
@@ -81,6 +84,7 @@ class _TransactionListState extends State<TransactionList> {
               return TransactionListView(
                 transactions: transactions,
                 settingsController: widget.settingsController,
+                authController: widget.authController,
                 onRefresh: () {
                   _transactionsFutureNotifier.value = _loadTransactions();
                 },
@@ -89,16 +93,21 @@ class _TransactionListState extends State<TransactionList> {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'add_fab',
-        onPressed: () async {
-          await TransactionForm.show(context);
-          if (mounted) {
-            _transactionsFutureNotifier.value = _loadTransactions();
-          }
-        },
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: widget.authController.can(AppPermission.addTransaction)
+          ? FloatingActionButton(
+              heroTag: 'add_fab',
+              onPressed: () async {
+                await TransactionForm.show(
+                  context,
+                  authController: widget.authController,
+                );
+                if (mounted) {
+                  _transactionsFutureNotifier.value = _loadTransactions();
+                }
+              },
+              child: const Icon(Icons.add),
+            )
+          : null,
     );
   }
 }

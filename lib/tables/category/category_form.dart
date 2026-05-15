@@ -5,6 +5,7 @@ import '../type/type_model.dart';
 import '../type/type_controller.dart';
 import 'dart:async';
 import '../../core/widgets/searchable_selector.dart';
+import '../../core/auth_controller.dart';
 import '../type/type_form.dart';
 
 String capitalize(String s) {
@@ -14,8 +15,14 @@ String capitalize(String s) {
 class CategoryForm extends StatefulWidget {
   final CategoryModel? category;
   final TypeModel? initialType;
+  final AuthController authController;
 
-  const CategoryForm({super.key, this.category, this.initialType});
+  const CategoryForm({
+    super.key,
+    this.category,
+    this.initialType,
+    required this.authController,
+  });
 
   @override
   State<CategoryForm> createState() => _CategoryFormState();
@@ -230,27 +237,35 @@ class _CategoryFormState extends State<CategoryForm> {
           _jumpToNextEmptyField();
         });
       },
-      addNewLabel: "Add New Type",
-      onAddNew: () async {
-        final result = await Navigator.push<dynamic>(
-          context,
-          MaterialPageRoute(builder: (context) => const TypeForm()),
-        );
-
-        if (result != null) {
-          await _loadTypes();
-          if (result is TypeModel) {
-            setState(() {
-              selectedType = availableTypes.firstWhere(
-                (t) => t.id == result.id,
-                orElse: () => result,
+      addNewLabel: widget.authController.can(AppPermission.createType)
+          ? "Add New Type"
+          : null,
+      onAddNew: widget.authController.can(AppPermission.createType)
+          ? () async {
+              final result = await Navigator.push<dynamic>(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => TypeForm(
+                    authController: widget.authController,
+                  ),
+                ),
               );
-            });
-          }
-          if (!mounted) return;
-          _jumpToNextEmptyField();
-        }
-      },
+
+              if (result != null) {
+                await _loadTypes();
+                if (result is TypeModel) {
+                  setState(() {
+                    selectedType = availableTypes.firstWhere(
+                      (t) => t.id == result.id,
+                      orElse: () => result,
+                    );
+                  });
+                }
+                if (!mounted) return;
+                _jumpToNextEmptyField();
+              }
+            }
+          : null,
     );
   }
 

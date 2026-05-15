@@ -6,6 +6,7 @@ import '../transactions/transactions_controller.dart';
 import '../../tables/type/type_model.dart';
 import '../../core/utils.dart';
 import '../../core/settings_controller.dart';
+import '../../core/auth_controller.dart';
 import 'category_list_view.dart';
 import 'category_balance_scope.dart';
 import '../type/type_controller.dart';
@@ -14,10 +15,12 @@ import '../type/type_detail.dart';
 
 class CategoryList extends StatefulWidget {
   final SettingsController settingsController;
+  final AuthController authController;
   final List<TypeBehaviour>? allowedBehaviours;
   const CategoryList({
     super.key,
     required this.settingsController,
+    required this.authController,
     this.allowedBehaviours,
   });
 
@@ -332,6 +335,7 @@ class _CategoryListState extends State<CategoryList> {
                           categories: categories,
                           balances: balances,
                           settingsController: widget.settingsController,
+                          authController: widget.authController,
                           onRefresh: _refreshData,
                           isPnlView: _isPnlView,
                           detailBalanceScope: _isPnlView
@@ -354,11 +358,23 @@ class _CategoryListState extends State<CategoryList> {
                             balances,
                           );
 
+                          final canEditType =
+                              widget.authController.can(AppPermission.updateType);
+                          final canToggleType = widget.authController
+                              .can(AppPermission.changeTypeActiveStatus);
+
                           return [
                             SizedBox(
                               height: _TypeHeaderDelegate._height,
                               child: Dismissible(
                                 key: ValueKey('type_header_${type.id}'),
+                                direction: (canEditType && canToggleType)
+                                    ? DismissDirection.horizontal
+                                    : canEditType
+                                        ? DismissDirection.startToEnd
+                                        : canToggleType
+                                            ? DismissDirection.endToStart
+                                            : DismissDirection.none,
                                 background: Container(
                                   margin: const EdgeInsets.only(
                                     top: 4,
@@ -401,7 +417,10 @@ class _CategoryListState extends State<CategoryList> {
                                     final result = await Navigator.push(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (_) => TypeForm(type: type),
+                                        builder: (_) => TypeForm(
+                                          type: type,
+                                          authController: widget.authController,
+                                        ),
                                       ),
                                     );
                                     if (result != null) _refreshData();
@@ -413,6 +432,10 @@ class _CategoryListState extends State<CategoryList> {
                                 },
                                 child: InkWell(
                                   onTap: () async {
+                                    if (!widget.authController
+                                        .can(AppPermission.viewTypeBalanceDetail)) {
+                                      return;
+                                    }
                                     await Navigator.push(
                                       context,
                                       MaterialPageRoute(
@@ -420,13 +443,16 @@ class _CategoryListState extends State<CategoryList> {
                                           type: type,
                                           settingsController:
                                               widget.settingsController,
+                                          authController: widget.authController,
                                         ),
                                       ),
                                     );
                                     _refreshData();
                                   },
-                                  onLongPress: () =>
-                                      _showTypeDeleteDialog(type),
+                                  onLongPress: widget.authController
+                                          .can(AppPermission.deleteType)
+                                      ? () => _showTypeDeleteDialog(type)
+                                      : null,
                                   borderRadius: BorderRadius.circular(10),
                                   child: Container(
                                     margin: const EdgeInsets.only(
@@ -500,26 +526,27 @@ class _CategoryListState extends State<CategoryList> {
                                             ],
                                           ],
                                         ),
-                                        Builder(
-                                          builder: (context) {
-                                            final behaviorColor =
-                                                AppStyles.getTypeColor(
-                                                  type.behaviour,
-                                                  isMyAccount:
-                                                      type.isMyAccount == true,
-                                                );
-                                            return Text(
-                                              "TOTAL: ₹${CurrencyFormatter.format(visibleTotal)}",
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .labelLarge
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.w900,
-                                                    color: behaviorColor,
-                                                  ),
-                                            );
-                                          },
-                                        ),
+                                        if (widget.authController.can(AppPermission.viewTypeBalanceList))
+                                          Builder(
+                                            builder: (context) {
+                                              final behaviorColor =
+                                                  AppStyles.getTypeColor(
+                                                    type.behaviour,
+                                                    isMyAccount:
+                                                        type.isMyAccount == true,
+                                                  );
+                                              return Text(
+                                                "TOTAL: ₹${CurrencyFormatter.format(visibleTotal)}",
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .labelLarge
+                                                    ?.copyWith(
+                                                      fontWeight: FontWeight.w900,
+                                                      color: behaviorColor,
+                                                    ),
+                                              );
+                                            },
+                                          ),
                                       ],
                                     ),
                                   ),
@@ -530,6 +557,7 @@ class _CategoryListState extends State<CategoryList> {
                               categories: items,
                               balances: balances,
                               settingsController: widget.settingsController,
+                              authController: widget.authController,
                               onRefresh: _refreshData,
                               isPnlView: _isPnlView,
                               detailBalanceScope: _isPnlView
@@ -635,16 +663,22 @@ class _CategoryListState extends State<CategoryList> {
               onPressed: () => _selectMonthPopup(),
               child: const Icon(Icons.calendar_month),
             )
-          : FloatingActionButton(
-              onPressed: () async {
-                final result = await Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const CategoryForm()),
-                );
-                if (result != null) _refreshData();
-              },
-              child: const Icon(Icons.add),
-            ),
+          : widget.authController.can(AppPermission.createCategory)
+              ? FloatingActionButton(
+                  onPressed: () async {
+                    final result = await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => CategoryForm(
+                          authController: widget.authController,
+                        ),
+                      ),
+                    );
+                    if (result != null) _refreshData();
+                  },
+                  child: const Icon(Icons.add),
+                )
+              : null,
     );
   }
 }

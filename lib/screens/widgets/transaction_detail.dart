@@ -5,16 +5,19 @@ import '../../tables/category/category_detail.dart';
 import '../../tables/type/type_model.dart';
 import '../../core/settings_controller.dart';
 import '../../core/utils.dart';
+import '../../core/auth_controller.dart';
 
 class TransactionDetailDialog extends StatelessWidget {
   final Map<String, dynamic> tx;
   final SettingsController settingsController;
+  final AuthController authController;
   final VoidCallback onRefresh;
 
   const TransactionDetailDialog({
     super.key,
     required this.tx,
     required this.settingsController,
+    required this.authController,
     required this.onRefresh,
   });
 
@@ -52,6 +55,7 @@ class TransactionDetailDialog extends StatelessWidget {
           builder: (context) => CategoryDetail(
             category: category,
             settingsController: settingsController,
+            authController: authController,
             balanceScope: !isGeneral && transactionDate != null
                 ? CategoryBalanceScope.month(transactionDate)
                 : const CategoryBalanceScope.allTime(),
@@ -123,13 +127,15 @@ class TransactionDetailDialog extends StatelessWidget {
               tx['toCategoryName'] ?? "N/A",
               tx['toCategoryId'],
             ),
-            const SizedBox(height: 16),
-            _buildDetailRow(
-              context,
-              Icons.notes,
-              // "Notes",
-              tx['description'] ?? "No Notes",
-            ),
+            if (true) ...[
+              const SizedBox(height: 16),
+              _buildDetailRow(
+                context,
+                Icons.notes,
+                // "Notes",
+                tx['description'] ?? "No Notes",
+              ),
+            ],
           ],
         ),
       ),

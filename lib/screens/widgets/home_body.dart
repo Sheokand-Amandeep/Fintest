@@ -3,11 +3,13 @@ import '../../tables/category/category_list.dart';
 import '../../tables/transactions/transactions_list.dart';
 import '../../tables/type/type_model.dart';
 import '../../core/settings_controller.dart';
+import '../../core/auth_controller.dart';
 
 
 class HomeBody extends StatelessWidget {
   final String pageName;
   final SettingsController settingsController;
+  final AuthController authController;
   final DateTime? startDate;
   final DateTime? endDate;
 
@@ -15,6 +17,7 @@ class HomeBody extends StatelessWidget {
     super.key,
     required this.pageName,
     required this.settingsController,
+    required this.authController,
     this.startDate,
     this.endDate,
   });
@@ -24,16 +27,19 @@ class HomeBody extends StatelessWidget {
     if (pageName == "Balance") {
       return CategoryList(
         settingsController: settingsController,
+        authController: authController,
         allowedBehaviours: const [TypeBehaviour.general],
       );
     } else if (pageName == "PNL") {
       return CategoryList(
         settingsController: settingsController,
+        authController: authController,
         allowedBehaviours: const [TypeBehaviour.debtor, TypeBehaviour.creditor],
       );
     } else if (pageName == "Transactions") {
       return TransactionList(
         settingsController: settingsController,
+        authController: authController,
         startDate: startDate,
         endDate: endDate,
       );

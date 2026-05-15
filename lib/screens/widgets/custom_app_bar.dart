@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'search_screen.dart';
 import '../../core/settings_controller.dart';
+import '../../core/auth_controller.dart';
 
 class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onMenuPressed;
   final SettingsController settingsController;
+  final AuthController authController;
   final String activeTab;
   final List<Widget> extraActions;
 
@@ -12,6 +14,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
     super.key,
     required this.onMenuPressed,
     required this.settingsController,
+    required this.authController,
     required this.activeTab,
     this.extraActions = const [],
   });
@@ -103,24 +106,26 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       actions: [
         ...extraActions,
-        Padding(
-          padding: const EdgeInsets.only(right: 8.0),
-          child: IconButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => SearchScreen(
-                    settingsController: settingsController,
-                    initialSearchContext: activeTab,
+        if (authController.can(AppPermission.searchTransaction))
+          Padding(
+            padding: const EdgeInsets.only(right: 8.0),
+            child: IconButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => SearchScreen(
+                      settingsController: settingsController,
+                      authController: authController,
+                      initialSearchContext: activeTab,
+                    ),
                   ),
-                ),
-              );
-            },
-            icon: const Icon(Icons.search_rounded, size: 26),
-            tooltip: "Search",
+                );
+              },
+              icon: const Icon(Icons.search_rounded, size: 26),
+              tooltip: "Search",
+            ),
           ),
-        ),
       ],
     );
   }

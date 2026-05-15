@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'type_controller.dart';
 import 'type_model.dart';
 import 'dart:async';
+import 'package:fintracker/core/auth_controller.dart';
 
 String capitalize(String s) {
   return s.isNotEmpty ? '${s[0].toUpperCase()}${s.substring(1)}' : '';
@@ -9,8 +10,13 @@ String capitalize(String s) {
 
 class TypeForm extends StatefulWidget {
   final TypeModel? type;
+  final AuthController authController;
 
-  const TypeForm({super.key, this.type});
+  const TypeForm({
+    super.key,
+    this.type,
+    required this.authController,
+  });
 
   @override
   State<TypeForm> createState() => _TypeFormState();

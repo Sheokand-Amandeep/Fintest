@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:quick_actions/quick_actions.dart';
 import '../core/theme_controller.dart';
 import '../core/settings_controller.dart';
+import '../core/auth_controller.dart';
 import '../tables/transactions/transactions_form.dart';
 
 import 'widgets/custom_app_bar.dart';
@@ -14,11 +15,13 @@ import 'widgets/menu_sidebar.dart';
 class HomeScreen extends StatefulWidget {
   final ThemeController themeController;
   final SettingsController settingsController;
+  final AuthController authController;
 
   const HomeScreen({
     super.key,
     required this.themeController,
     required this.settingsController,
+    required this.authController,
   });
 
   @override
@@ -72,7 +75,18 @@ class _HomeScreenState extends State<HomeScreen> {
         return;
       }
 
-      final saved = await TransactionForm.show(context);
+      if (!widget.authController.can(AppPermission.addTransaction)) {
+        _isOpeningShortcutTransaction = false;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("You don't have permission to add transactions")),
+        );
+        return;
+      }
+
+      final saved = await TransactionForm.show(
+        context,
+        authController: widget.authController,
+      );
 
       if (!mounted) return;
       _isOpeningShortcutTransaction = false;
@@ -237,16 +251,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     onMenuPressed: () =>
                         _scaffoldKey.currentState?.openDrawer(),
                     settingsController: widget.settingsController,
+                    authController: widget.authController,
                     activeTab: currentActiveTab,
                     extraActions: extraActions,
                   ),
                   drawer: MenuSidebar(
                     themeController: widget.themeController,
                     settingsController: widget.settingsController,
+                    authController: widget.authController,
                   ),
                   body: HomeBody(
                     pageName: currentActiveTab,
                     settingsController: widget.settingsController,
+                    authController: widget.authController,
                     startDate: currentStartDate,
                     endDate: currentEndDate,
                   ),

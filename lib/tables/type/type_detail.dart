@@ -5,16 +5,19 @@ import '../category/category_controller.dart';
 import '../category/category_list_view.dart';
 import '../category/category_form.dart';
 import '../../core/settings_controller.dart';
+import 'package:fintracker/core/auth_controller.dart';
 import '../../core/utils.dart';
 
 class TypeDetail extends StatefulWidget {
   final TypeModel type;
   final SettingsController settingsController;
+  final AuthController authController;
 
   const TypeDetail({
     super.key,
     required this.type,
     required this.settingsController,
+    required this.authController,
   });
 
   @override
@@ -151,14 +154,15 @@ class _TypeDetailState extends State<TypeDetail> {
                                       alpha: 0.1,
                                     ),
                                   ),
-                                  Expanded(
-                                    child: _buildQuickStat(
-                                      context,
-                                      Icons.account_balance_rounded,
-                                      "Balance of Type",
-                                      "\u20B9${CurrencyFormatter.format(typeBalance)}",
-                                    ),
-                                  ),
+                                   if (widget.authController.can(AppPermission.viewTypeBalanceDetail))
+                                     Expanded(
+                                       child: _buildQuickStat(
+                                         context,
+                                         Icons.account_balance_rounded,
+                                         "Balance of Type",
+                                         "\u20B9${CurrencyFormatter.format(typeBalance)}",
+                                       ),
+                                     ),
                                 ],
                               ),
                             ),
@@ -178,69 +182,73 @@ class _TypeDetailState extends State<TypeDetail> {
                                 ),
                                 Row(
                                   children: [
-                                    _buildActionButton(
-                                      context,
-                                      icon: Icons.playlist_add_check_rounded,
-                                      color: Colors.blue,
-                                      tooltip: "Activate All Categories",
-                                      onTap: () async {
-                                        final confirmed = await showDialog<bool>(
-                                          context: context,
-                                          builder: (context) => AlertDialog(
-                                            title: const Text("Bulk Activate"),
-                                            content: const Text(
-                                              "Activate all categories for this type?",
-                                            ),
-                                            actions: [
-                                              TextButton(
-                                                onPressed: () => Navigator.pop(
-                                                  context,
-                                                  false,
-                                                ),
-                                                child: const Text("Cancel"),
-                                              ),
-                                              TextButton(
-                                                onPressed: () => Navigator.pop(
-                                                  context,
-                                                  true,
-                                                ),
-                                                child: const Text("Activate"),
-                                              ),
-                                            ],
-                                          ),
-                                        );
-                                        if (confirmed == true) {
-                                          await categoryController
-                                              .activateAllCategoriesForType(
-                                                widget.type.id!,
-                                              );
-                                          _dataFutureNotifier.value =
-                                              _fetchCategoriesAndBalances();
-                                        }
-                                      },
-                                    ),
-                                    const SizedBox(width: 8),
-                                    _buildActionButton(
-                                      context,
-                                      icon: Icons.add_rounded,
-                                      color: Colors.green,
-                                      tooltip: "Add Category",
-                                      onTap: () async {
-                                        final result =
-                                            await Navigator.push<CategoryModel>(
-                                              context,
-                                              MaterialPageRoute(
-                                                builder: (_) => CategoryForm(
-                                                  initialType: widget.type,
-                                                ),
-                                              ),
-                                            );
-                                        if (result != null && mounted) {
-                                          _dataFutureNotifier.value =
-                                              _fetchCategoriesAndBalances();
-                                        }
-                                      },
-                                    ),
+                                     if (widget.authController.can(AppPermission.bulkActivateCategories))
+                                       _buildActionButton(
+                                         context,
+                                         icon: Icons.playlist_add_check_rounded,
+                                         color: Colors.blue,
+                                         tooltip: "Activate All Categories",
+                                         onTap: () async {
+                                           final confirmed = await showDialog<bool>(
+                                             context: context,
+                                             builder: (context) => AlertDialog(
+                                               title: const Text("Bulk Activate"),
+                                               content: const Text(
+                                                 "Activate all categories for this type?",
+                                               ),
+                                               actions: [
+                                                 TextButton(
+                                                   onPressed: () => Navigator.pop(
+                                                     context,
+                                                     false,
+                                                   ),
+                                                   child: const Text("Cancel"),
+                                                 ),
+                                                 TextButton(
+                                                   onPressed: () => Navigator.pop(
+                                                     context,
+                                                     true,
+                                                   ),
+                                                   child: const Text("Activate"),
+                                                 ),
+                                               ],
+                                             ),
+                                           );
+                                           if (confirmed == true) {
+                                             await categoryController
+                                                 .activateAllCategoriesForType(
+                                                   widget.type.id!,
+                                                 );
+                                             _dataFutureNotifier.value =
+                                                 _fetchCategoriesAndBalances();
+                                           }
+                                         },
+                                       ),
+                                     if (widget.authController.can(AppPermission.createCategory)) ...[
+                                       const SizedBox(width: 8),
+                                       _buildActionButton(
+                                         context,
+                                         icon: Icons.add_rounded,
+                                         color: Colors.green,
+                                         tooltip: "Add Category",
+                                         onTap: () async {
+                                           final result =
+                                               await Navigator.push<CategoryModel>(
+                                                 context,
+                                                 MaterialPageRoute(
+                                                   builder: (_) => CategoryForm(
+                                                     initialType: widget.type,
+                                                    authController: widget.authController,
+                                                   ),
+                                                 ),
+                                               );
+                                           if (result != null && mounted) {
+                                             _dataFutureNotifier.value =
+                                                 _fetchCategoriesAndBalances();
+                                           }
+                                         },
+                                       ),
+                                     ],
                                   ],
                                 ),
                               ],
@@ -267,6 +275,7 @@ class _TypeDetailState extends State<TypeDetail> {
                           categories: categories,
                           balances: balances,
                           settingsController: widget.settingsController,
+                          authController: widget.authController,
                           onRefresh: () => _dataFutureNotifier.value =
                               _fetchCategoriesAndBalances(),
                           shrinkWrap: true,

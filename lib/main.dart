@@ -3,6 +3,7 @@ import 'screens/home_screen.dart';
 import 'core/theme_controller.dart';
 import 'core/app_theme.dart';
 import 'core/settings_controller.dart';
+import 'core/auth_controller.dart';
 
 /// The entry point of the Fintracker application.
 /// 
@@ -14,12 +15,14 @@ void main() async {
   // Instantiate controllers that manage app-wide state.
   final themeController = ThemeController();
   final settingsController = SettingsController();
+  final authController = AuthController();
 
   try {
-    // Load persisted state (theme and settings) concurrently.
+    // Load persisted state (theme, settings, and auth) concurrently.
     await Future.wait([
       themeController.loadTheme(),
       settingsController.loadSettings(),
+      authController.loadAuthData(),
     ]);
   } catch (e) {
     // Log any initialization failures to the console.
@@ -31,6 +34,7 @@ void main() async {
     MyApp(
       themeController: themeController,
       settingsController: settingsController,
+      authController: authController,
     ),
   );
 }
@@ -39,37 +43,120 @@ void main() async {
 /// 
 /// It sets up the [MaterialApp] and integrates the [ThemeController] and [SettingsController]
 /// to handle dynamic theme changes and global settings.
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   final ThemeController themeController;
   final SettingsController settingsController;
+  final AuthController authController;
 
   const MyApp({
     super.key,
     required this.themeController,
     required this.settingsController,
+    required this.authController,
   });
 
   @override
-  Widget build(BuildContext context) {
-    // Use AnimatedBuilder to rebuild the MaterialApp whenever theme or settings change.
-    return AnimatedBuilder(
-      animation: Listenable.merge([themeController, settingsController]),
+  State<MyApp> createState() => _MyAppState();
+}
 
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      widget.authController.lockApp();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        widget.themeController,
+        widget.settingsController,
+        widget.authController,
+      ]),
       builder: (context, _) {
         return MaterialApp(
           title: 'FIntracker',
           debugShowCheckedModeBanner: false,
-          themeMode: themeController.themeMode,
+          themeMode: widget.themeController.themeMode,
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
-          // The main landing screen of the app.
-          home: HomeScreen(
-            themeController: themeController,
-            settingsController: settingsController,
-          ),
+          home: widget.authController.isAppLocked
+              ? _LockScreen(authController: widget.authController)
+              : HomeScreen(
+                  themeController: widget.themeController,
+                  settingsController: widget.settingsController,
+                  authController: widget.authController,
+                ),
         );
       },
     );
   }
 }
 
+class _LockScreen extends StatefulWidget {
+  final AuthController authController;
+  const _LockScreen({required this.authController});
+
+  @override
+  State<_LockScreen> createState() => _LockScreenState();
+}
+
+class _LockScreenState extends State<_LockScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _attemptUnlock());
+  }
+
+  Future<void> _attemptUnlock() async {
+    final success = await widget.authController.authenticateWithBiometrics(
+      reason: 'Please authenticate to unlock FIntracker',
+    );
+    if (success) {
+      widget.authController.unlockApp();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.lock_rounded, 
+              size: 80, 
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            const SizedBox(height: 24),
+            const Text(
+              "App Locked",
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, fontFamily: 'Outfit'),
+            ),
+            const SizedBox(height: 32),
+            FilledButton.icon(
+              onPressed: _attemptUnlock,
+              icon: const Icon(Icons.fingerprint_rounded),
+              label: const Text("Unlock"),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

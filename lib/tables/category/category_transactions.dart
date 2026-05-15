@@ -5,16 +5,19 @@ import '../transactions/transactions_controller.dart';
 
 import '../transactions/transaction_list_view.dart';
 import '../../core/settings_controller.dart';
+import '../../core/auth_controller.dart';
 
 class CategoryTransactions extends StatefulWidget {
   final CategoryModel category;
   final SettingsController settingsController;
+  final AuthController authController;
   final CategoryBalanceScope balanceScope;
 
   const CategoryTransactions({
     super.key,
     required this.category,
     required this.settingsController,
+    required this.authController,
     this.balanceScope = const CategoryBalanceScope.allTime(),
   });
 
@@ -52,6 +55,7 @@ class _CategoryTransactionsState extends State<CategoryTransactions> {
           return TransactionListView(
             transactions: transactions,
             settingsController: widget.settingsController,
+            authController: widget.authController,
             focusCategoryId: widget.category.id,
             onRefresh: () => setState(() {}),
           );

@@ -6,11 +6,13 @@ import 'category_form.dart';
 import 'category_detail.dart';
 import 'category_balance_scope.dart';
 import '../../core/settings_controller.dart';
+import '../../core/auth_controller.dart';
 
 class CategoryListView extends StatefulWidget {
   final List<CategoryModel> categories;
   final Map<int, double>? balances;
   final SettingsController settingsController;
+  final AuthController authController;
   final VoidCallback onRefresh;
   final bool isPnlView;
   final bool hideZeroBalance;
@@ -23,6 +25,7 @@ class CategoryListView extends StatefulWidget {
     required this.categories,
     this.balances,
     required this.settingsController,
+    required this.authController,
     required this.onRefresh,
     this.isPnlView = false,
     this.hideZeroBalance = false,
@@ -80,8 +83,19 @@ class _CategoryListViewState extends State<CategoryListView> {
           return const SizedBox.shrink();
         }
 
+        final canEdit = widget.authController.can(AppPermission.updateCategory);
+        final canToggleActive =
+            widget.authController.can(AppPermission.changeCategoryActiveStatus);
+
         return Dismissible(
           key: ValueKey(category.id),
+          direction: (canEdit && canToggleActive)
+              ? DismissDirection.horizontal
+              : canEdit
+                  ? DismissDirection.startToEnd
+                  : canToggleActive
+                      ? DismissDirection.endToStart
+                      : DismissDirection.none,
           background: Container(
             margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 0.5),
             decoration: BoxDecoration(
@@ -110,7 +124,10 @@ class _CategoryListViewState extends State<CategoryListView> {
               final result = await Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => CategoryForm(category: category),
+                  builder: (_) => CategoryForm(
+                    category: category,
+                    authController: widget.authController,
+                  ),
                 ),
               );
               if (result != null) widget.onRefresh();
@@ -127,6 +144,8 @@ class _CategoryListViewState extends State<CategoryListView> {
           child: CategoryCard(
             category: category,
             balance: balance,
+            authController: widget.authController,
+            isPnlView: widget.isPnlView,
             onTap: () async {
               await Navigator.push(
                 context,
@@ -134,13 +153,16 @@ class _CategoryListViewState extends State<CategoryListView> {
                   builder: (_) => CategoryDetail(
                     category: category,
                     settingsController: widget.settingsController,
+                    authController: widget.authController,
                     balanceScope: widget.detailBalanceScope,
                   ),
                 ),
               );
               widget.onRefresh();
             },
-            onLongPress: () => showDeleteDialog(category),
+            onLongPress: widget.authController.can(AppPermission.deleteCategory)
+                ? () => showDeleteDialog(category)
+                : null,
           ),
         );
       },

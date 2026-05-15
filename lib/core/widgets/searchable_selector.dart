@@ -10,8 +10,8 @@ class SearchableSelector<T> extends StatefulWidget {
   final bool isSelected;
   final bool Function(T) isItemSelected;
   final ValueChanged<T> onItemSelected;
-  final String addNewLabel;
-  final VoidCallback onAddNew;
+  final String? addNewLabel;
+  final VoidCallback? onAddNew;
 
   const SearchableSelector({
     super.key,
@@ -23,8 +23,8 @@ class SearchableSelector<T> extends StatefulWidget {
     this.itemLeading,
     required this.isItemSelected,
     required this.onItemSelected,
-    required this.addNewLabel,
-    required this.onAddNew,
+    this.addNewLabel,
+    this.onAddNew,
     this.isSelected = false,
   });
 
@@ -41,8 +41,8 @@ class SearchableSelector<T> extends StatefulWidget {
     Widget? Function(T)? itemLeading,
     required bool Function(T) isItemSelected,
     required ValueChanged<T> onItemSelected,
-    required String addNewLabel,
-    required VoidCallback onAddNew,
+    String? addNewLabel,
+    VoidCallback? onAddNew,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -68,7 +68,7 @@ class SearchableSelector<T> extends StatefulWidget {
           addNewLabel: addNewLabel,
           onAddNew: () {
             Navigator.pop(context);
-            onAddNew();
+            onAddNew?.call();
           },
         ),
       ),
@@ -176,6 +176,9 @@ class _SearchableSelectorState<T> extends State<SearchableSelector<T>> {
                   itemCount: filteredItems.length + 1,
                   itemBuilder: (context, index) {
                     if (index == filteredItems.length) {
+                      if (widget.onAddNew == null || widget.addNewLabel == null) {
+                        return const SizedBox.shrink();
+                      }
                       // "Add New" item
                       return Padding(
                         padding: const EdgeInsets.symmetric(
@@ -186,7 +189,7 @@ class _SearchableSelectorState<T> extends State<SearchableSelector<T>> {
                           onPressed: widget.onAddNew,
                           icon: const Icon(Icons.add_rounded),
                           label: Text(
-                            widget.addNewLabel,
+                            widget.addNewLabel!,
                             style: const TextStyle(
                               fontFamily: 'Outfit',
                               fontWeight: FontWeight.bold,

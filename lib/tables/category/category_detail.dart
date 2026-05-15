@@ -9,17 +9,20 @@ import 'category_transactions.dart';
 import '../transactions/transaction_list_view.dart';
 import '../../core/utils.dart';
 import '../../core/settings_controller.dart';
+import '../../core/auth_controller.dart';
 import '../type/type_detail.dart';
 
 class CategoryDetail extends StatefulWidget {
   final CategoryModel category;
   final SettingsController settingsController;
+  final AuthController authController;
   final CategoryBalanceScope? balanceScope;
 
   const CategoryDetail({
     super.key,
     required this.category,
     required this.settingsController,
+    required this.authController,
     this.balanceScope,
   });
 
@@ -111,6 +114,7 @@ class _CategoryDetailState extends State<CategoryDetail> {
                                         type: widget.category.type!,
                                         settingsController:
                                             widget.settingsController,
+                                        authController: widget.authController,
                                       ),
                                     ),
                                   ).then((_) {
@@ -141,24 +145,62 @@ class _CategoryDetailState extends State<CategoryDetail> {
                                 context,
                               ).colorScheme.onSurface.withValues(alpha: 0.1),
                             ),
-                            FutureBuilder<double>(
-                              future: _getBalance(),
-                              builder: (context, snapshot) {
-                                final displayBalance = snapshot.data ?? 0.0;
-                                return _buildQuickStat(
-                                  context,
-                                  Icons.account_balance_rounded,
-                                  "Balance",
-                                  "\u20B9${CurrencyFormatter.format(displayBalance)}",
-                                  note: _scope.label,
-                                );
-                              },
-                            ),
+                             if (widget.authController.can(AppPermission.viewCategoryBalanceDetail))
+                               FutureBuilder<double>(
+                                 future: _getBalance(),
+                                 builder: (context, snapshot) {
+                                   final displayBalance = snapshot.data ?? 0.0;
+                                   return _buildQuickStat(
+                                     context,
+                                     Icons.account_balance_rounded,
+                                     "Balance",
+                                     "\u20B9${CurrencyFormatter.format(displayBalance)}",
+                                     note: _scope.label,
+                                   );
+                                 },
+                               ),
                           ],
                         ),
                       ),
                     ),
                     const SizedBox(height: 12),
+                    if (widget.authController.can(AppPermission.viewCategoryDescription) &&
+                        widget.category.description != null &&
+                        widget.category.description!.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.3),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "DESCRIPTION",
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      color: colorScheme.onSurface
+                                          .withValues(alpha: 0.5),
+                                      letterSpacing: 1,
+                                    ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                widget.category.description!,
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: Row(
@@ -171,85 +213,92 @@ class _CategoryDetailState extends State<CategoryDetail> {
                           ),
                           Row(
                             children: [
-                              _buildActionButton(
-                                context,
-                                icon: Icons.playlist_add_check_rounded,
-                                color: Colors.blue,
-                                tooltip: "Activate All Transactions",
-                                onTap: () async {
-                                  final confirmed = await showDialog<bool>(
-                                    context: context,
-                                    builder: (context) => AlertDialog(
-                                      title: const Text("Bulk Activate"),
-                                      content: const Text(
-                                        "Activate all transactions for this category?",
+                              if (widget.authController.can(AppPermission.bulkActivateTransactions))
+                                _buildActionButton(
+                                  context,
+                                  icon: Icons.playlist_add_check_rounded,
+                                  color: Colors.blue,
+                                  tooltip: "Activate All Transactions",
+                                  onTap: () async {
+                                    final confirmed = await showDialog<bool>(
+                                      context: context,
+                                      builder: (context) => AlertDialog(
+                                        title: const Text("Bulk Activate"),
+                                        content: const Text(
+                                          "Activate all transactions for this category?",
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () =>
+                                                Navigator.pop(context, false),
+                                            child: const Text("Cancel"),
+                                          ),
+                                          TextButton(
+                                            onPressed: () =>
+                                                Navigator.pop(context, true),
+                                            child: const Text("Activate"),
+                                          ),
+                                        ],
                                       ),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(context, false),
-                                          child: const Text("Cancel"),
-                                        ),
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(context, true),
-                                          child: const Text("Activate"),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                  if (confirmed == true) {
-                                    await TransactionController()
-                                        .activateAllTransactionsForCategory(
-                                          widget.category.id!,
-                                        );
-                                    _uiRefresh.value++;
-                                  }
-                                },
-                              ),
-                              const SizedBox(width: 8),
-                              if (widget.category.type?.behaviour ==
-                                  TypeBehaviour.creditor)
-                                _buildActionButton(
-                                  context,
-                                  icon: Icons.add_rounded,
-                                  color: Colors.green,
-                                  tooltip: "Add Income (+)",
-                                  onTap: () => _openTransactionForm(
-                                    context,
-                                    isTo: false,
-                                  ),
-                                )
-                              else if (widget.category.type?.behaviour ==
-                                  TypeBehaviour.debtor)
-                                _buildActionButton(
-                                  context,
-                                  icon: Icons.add_rounded,
-                                  color: Colors.green,
-                                  tooltip: "Add Expense (+)",
-                                  onTap: () =>
-                                      _openTransactionForm(context, isTo: true),
-                                )
-                              else ...[
-                                _buildActionButton(
-                                  context,
-                                  icon: Icons.add_rounded,
-                                  color: Colors.green,
-                                  tooltip: "Add To (+)",
-                                  onTap: () =>
-                                      _openTransactionForm(context, isTo: true),
+                                    );
+                                    if (confirmed == true) {
+                                      await TransactionController()
+                                          .activateAllTransactionsForCategory(
+                                            widget.category.id!,
+                                          );
+                                      _uiRefresh.value++;
+                                    }
+                                  },
                                 ),
+                              if (widget.authController.can(AppPermission.addTransaction)) ...[
                                 const SizedBox(width: 8),
-                                _buildActionButton(
-                                  context,
-                                  icon: Icons.remove_rounded,
-                                  color: Colors.red,
-                                  tooltip: "Add From (-)",
-                                  onTap: () => _openTransactionForm(
+                                if (widget.category.type?.behaviour ==
+                                    TypeBehaviour.creditor)
+                                  _buildActionButton(
                                     context,
-                                    isTo: false,
+                                    icon: Icons.add_rounded,
+                                    color: Colors.green,
+                                    tooltip: "Add Income (+)",
+                                    onTap: () => _openTransactionForm(
+                                      context,
+                                      isTo: false,
+                                    ),
+                                  )
+                                else if (widget.category.type?.behaviour ==
+                                    TypeBehaviour.debtor)
+                                  _buildActionButton(
+                                    context,
+                                    icon: Icons.add_rounded,
+                                    color: Colors.green,
+                                    tooltip: "Add Expense (+)",
+                                    onTap: () => _openTransactionForm(
+                                      context,
+                                      isTo: true,
+                                    ),
+                                  )
+                                else ...[
+                                  _buildActionButton(
+                                    context,
+                                    icon: Icons.add_rounded,
+                                    color: Colors.green,
+                                    tooltip: "Add To (+)",
+                                    onTap: () => _openTransactionForm(
+                                      context,
+                                      isTo: true,
+                                    ),
                                   ),
-                                ),
+                                  const SizedBox(width: 8),
+                                  _buildActionButton(
+                                    context,
+                                    icon: Icons.remove_rounded,
+                                    color: Colors.red,
+                                    tooltip: "Add From (-)",
+                                    onTap: () => _openTransactionForm(
+                                      context,
+                                      isTo: false,
+                                    ),
+                                  ),
+                                ],
                               ],
                             ],
                           ),
@@ -279,10 +328,12 @@ class _CategoryDetailState extends State<CategoryDetail> {
                 return TransactionListView(
                   transactions: transactions,
                   settingsController: widget.settingsController,
+                  authController: widget.authController,
                   focusCategoryId: widget.category.id,
                   onRefresh: () => _uiRefresh.value++,
                   maxItems: 5,
                   isSliver: true,
+                  hideMonthHeader: _scope.type == CategoryBalanceScopeType.month,
                 );
               },
             ),
@@ -301,6 +352,7 @@ class _CategoryDetailState extends State<CategoryDetail> {
                               builder: (context) => CategoryTransactions(
                                 category: widget.category,
                                 settingsController: widget.settingsController,
+                                authController: widget.authController,
                                 balanceScope: _scope,
                               ),
                             ),
@@ -423,6 +475,7 @@ class _CategoryDetailState extends State<CategoryDetail> {
   void _openTransactionForm(BuildContext context, {required bool isTo}) async {
     final result = await TransactionForm.show(
       context,
+      authController: widget.authController,
       initialToCategoryId: isTo ? widget.category.id : null,
       initialFromCategoryId: isTo ? null : widget.category.id,
     );

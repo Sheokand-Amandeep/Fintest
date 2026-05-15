@@ -115,12 +115,9 @@ class CategoryController {
     // Expense (debtor): Positive balance means more money spent.
     // Account (general): Positive balance means more money in.
     balances.forEach((id, balance) {
-      if (behaviours[id] == 'creditor') {
-        // Income = Incoming - Outgoing (already positive if received > spent)
-        // No change needed for standard PNL view of Income
-      } else if (behaviours[id] == 'debtor') {
-        // Expense = Outgoing - Incoming.
-        // Currently balance = Incoming - Outgoing. So we flip it.
+      if (behaviours[id] == 'debtor') {
+        // No change needed
+      } else if (behaviours[id] == 'creditor') {
         balances[id] = -balance;
       }
     });
@@ -222,7 +219,7 @@ class CategoryController {
 
     double balance = incomingSum - outgoingSum;
 
-    if (behaviour == 'debtor') {
+    if (behaviour == 'creditor') {
       balance *= -1;
     }
 
@@ -280,7 +277,7 @@ class CategoryController {
 
     double balance = incomingSum - outgoingSum;
 
-    if (behaviour == 'debtor') {
+    if (behaviour == 'creditor') {
       balance *= -1;
     }
 
@@ -340,7 +337,7 @@ class CategoryController {
 
     double balance = incomingSum - outgoingSum;
 
-    if (behaviour == 'debtor') {
+    if (behaviour == 'creditor') {
       balance *= -1;
     }
 
@@ -403,7 +400,7 @@ class CategoryController {
 
     double balance = incomingSum - outgoingSum;
 
-    if (behaviour == 'debtor') {
+    if (behaviour == 'creditor') {
       balance *= -1;
     }
 
@@ -480,7 +477,7 @@ class CategoryController {
 
     double balance = incomingTotal - outgoingTotal;
 
-    if (bhvStr == 'debtor') {
+    if (bhvStr == 'creditor') {
       balance *= -1;
     }
 
@@ -561,7 +558,7 @@ class CategoryController {
 
     double balance = incomingTotal - outgoingTotal;
 
-    if (behaviour == 'debtor') {
+    if (behaviour == 'creditor') {
       balance *= -1;
     }
 
@@ -749,15 +746,21 @@ class CategoryController {
         if (isPnlView) {
           // In P&L, Income (Creditor) comes first
           if (a.behaviour == TypeBehaviour.creditor &&
-              b.behaviour != TypeBehaviour.creditor)
+              b.behaviour != TypeBehaviour.creditor) {
             return -1;
+          }
           if (b.behaviour == TypeBehaviour.creditor &&
-              a.behaviour != TypeBehaviour.creditor)
+              a.behaviour != TypeBehaviour.creditor) {
             return 1;
+          }
         } else {
           // In Balance, My Account (Cash/Bank) comes first
-          if (a.isMyAccount == true && b.isMyAccount != true) return -1;
-          if (b.isMyAccount == true && a.isMyAccount != true) return 1;
+          if (a.isMyAccount == true && b.isMyAccount != true) {
+            return -1;
+          }
+          if (b.isMyAccount == true && a.isMyAccount != true) {
+            return 1;
+          }
         }
 
         // Secondary sorting: Alphabetical

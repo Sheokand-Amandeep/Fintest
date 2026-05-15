@@ -5,6 +5,7 @@ import 'type_form.dart';
 import 'type_detail.dart';
 // category imports removed; balances are fetched via controller batching
 import '../../core/settings_controller.dart';
+import 'package:fintracker/core/auth_controller.dart';
 import '../../core/utils.dart';
 
 class TypeCard extends StatelessWidget {
@@ -102,7 +103,13 @@ class TypeCard extends StatelessWidget {
 
 class TypeList extends StatefulWidget {
   final SettingsController settingsController;
-  const TypeList({super.key, required this.settingsController});
+  final AuthController authController;
+
+  const TypeList({
+    super.key,
+    required this.settingsController,
+    required this.authController,
+  });
 
   @override
   State<TypeList> createState() => _TypeListState();
@@ -253,7 +260,10 @@ class _TypeListState extends State<TypeList> {
                         final result = await Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => TypeForm(type: type),
+                            builder: (_) => TypeForm(
+                              type: type,
+                              authController: widget.authController,
+                            ),
                           ),
                         );
                         if (result != null) {
@@ -279,6 +289,7 @@ class _TypeListState extends State<TypeList> {
                             builder: (_) => TypeDetail(
                               type: type,
                               settingsController: widget.settingsController,
+                              authController: widget.authController,
                             ),
                           ),
                         );
@@ -297,7 +308,11 @@ class _TypeListState extends State<TypeList> {
         onPressed: () async {
           final result = await Navigator.push(
             context,
-            MaterialPageRoute(builder: (context) => const TypeForm()),
+            MaterialPageRoute(
+              builder: (context) => TypeForm(
+                authController: widget.authController,
+              ),
+            ),
           );
           if (result != null) {
             _dataFutureNotifier.value = _fetchTypesAndBalances();

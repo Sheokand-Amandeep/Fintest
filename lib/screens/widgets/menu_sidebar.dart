@@ -1,18 +1,22 @@
 import 'package:flutter/material.dart';
 import '../../core/theme_controller.dart';
 import '../../core/settings_controller.dart';
+import '../../core/auth_controller.dart';
 import '../../core/excel_service.dart';
 import '../../tables/type/type_list.dart';
+import '../user_profile_screen.dart';
 import 'app_notes_screen.dart';
 
 class MenuSidebar extends StatelessWidget {
   final ThemeController themeController;
   final SettingsController settingsController;
+  final AuthController authController;
 
   const MenuSidebar({
     super.key,
     required this.themeController,
     required this.settingsController,
+    required this.authController,
   });
 
   @override
@@ -77,102 +81,138 @@ class MenuSidebar extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 children: [
-                  _buildHeader("Personalization"),
+                  _buildHeader("Account"),
                   _buildMenuItem(
                     context,
-                    icon: Icons.palette_outlined,
-                    title: "Theme Mode",
-                    subtitle: themeController.themeMode.name.toUpperCase(),
-                    onTap: () => _showThemeDialog(context),
+                    icon: Icons.person_outline_rounded,
+                    title: "User Profile",
+                    subtitle: authController.currentRole.name.toUpperCase(),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => UserProfileScreen(
+                            authController: authController,
+                            themeController: themeController,
+                            settingsController: settingsController,
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 16),
                     child: Divider(height: 16),
                   ),
-                  _buildHeader("Preferences"),
-                  _buildSwitchItem(
-                    icon: Icons.visibility_off_outlined,
-                    title: "Hidden Items",
-                    subtitle:
-                        "Show inactive records", // categories, and types",
-                    value: settingsController.showHiddenItems,
-                    onChanged: (val) =>
-                        settingsController.setShowHiddenItems(val),
-                  ),
-                  _buildMenuItem(
-                    context,
-                    icon: Icons.note_alt_outlined,
-                    title: "App Notes",
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const AppNotesScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                  _buildHeader("Data Management"),
-                  _buildMenuItem(
-                    context,
-                    icon: Icons.style_outlined,
-                    title: "Manage Types",
-                    // subtitle: "Add or edit account and category types",
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              TypeList(settingsController: settingsController),
-                        ),
-                      );
-                    },
-                  ),
-
-                  _buildMenuItem(
-                    context,
-                    icon: Icons.upload_file_outlined,
-                    title: "Export to Excel",
-                    // subtitle: "Download database as .xlsx",
-                    onTap: () async {
-                      final scaffoldMessenger = ScaffoldMessenger.of(context);
-                      Navigator.pop(context);
-                      scaffoldMessenger.showSnackBar(
-                        const SnackBar(content: Text('Exporting database...')),
-                      );
-                      try {
-                        await ExcelService.exportToExcel();
-                      } catch (e) {
-                        scaffoldMessenger.showSnackBar(
-                          SnackBar(content: Text('Export failed: $e')),
-                        );
-                      }
-                    },
-                  ),
-                  _buildMenuItem(
-                    context,
-                    icon: Icons.download_outlined,
-                    title: "Import from Excel",
-                    // subtitle: "Restore or update from .xlsx",
-                    onTap: () async {
-                      final scaffoldMessenger = ScaffoldMessenger.of(context);
-                      Navigator.pop(context);
-                      try {
-                        await ExcelService.importFromExcel();
-                        scaffoldMessenger.showSnackBar(
-                          const SnackBar(
-                            content: Text('Import completed successfully.'),
+                  if (authController.can(AppPermission.changeTheme)) ...[
+                    _buildHeader("Personalization"),
+                    _buildMenuItem(
+                      context,
+                      icon: Icons.palette_outlined,
+                      title: "Theme Mode",
+                      subtitle: themeController.themeMode.name.toUpperCase(),
+                      onTap: () => _showThemeDialog(context),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: Divider(height: 16),
+                    ),
+                  ],
+                  if (authController.can(AppPermission.showInactiveRecords) ||
+                      authController.can(AppPermission.viewAppNotes))
+                    _buildHeader("Preferences"),
+                  if (authController.can(AppPermission.showInactiveRecords))
+                    _buildSwitchItem(
+                      icon: Icons.visibility_off_outlined,
+                      title: "Hidden Items",
+                      subtitle: "Show inactive records",
+                      value: settingsController.showHiddenItems,
+                      onChanged: (val) =>
+                          settingsController.setShowHiddenItems(val),
+                    ),
+                  if (authController.can(AppPermission.viewAppNotes))
+                    _buildMenuItem(
+                      context,
+                      icon: Icons.note_alt_outlined,
+                      title: "App Notes",
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const AppNotesScreen(),
                           ),
                         );
-                      } catch (e) {
-                        scaffoldMessenger.showSnackBar(
-                          SnackBar(content: Text('Import failed: $e')),
+                      },
+                    ),
+                  if (authController.can(AppPermission.createType) ||
+                      authController.can(AppPermission.exportToExcel) ||
+                      authController.can(AppPermission.importFromExcel))
+                    _buildHeader("Data Management"),
+                  if (authController.can(AppPermission.createType) ||
+                      authController.can(AppPermission.viewTypeBalanceList))
+                    _buildMenuItem(
+                      context,
+                      icon: Icons.style_outlined,
+                      title: "Manage Types",
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => TypeList(
+                              settingsController: settingsController,
+                              authController: authController,
+                            ),
+                          ),
                         );
-                      }
-                    },
-                  ),
+                      },
+                    ),
+
+                  if (authController.can(AppPermission.exportToExcel))
+                    _buildMenuItem(
+                      context,
+                      icon: Icons.upload_file_outlined,
+                      title: "Export to Excel",
+                      onTap: () async {
+                        final scaffoldMessenger = ScaffoldMessenger.of(context);
+                        Navigator.pop(context);
+                        scaffoldMessenger.showSnackBar(
+                          const SnackBar(
+                              content: Text('Exporting database...')),
+                        );
+                        try {
+                          await ExcelService.exportToExcel();
+                        } catch (e) {
+                          scaffoldMessenger.showSnackBar(
+                            SnackBar(content: Text('Export failed: $e')),
+                          );
+                        }
+                      },
+                    ),
+                  if (authController.can(AppPermission.importFromExcel))
+                    _buildMenuItem(
+                      context,
+                      icon: Icons.download_outlined,
+                      title: "Import from Excel",
+                      onTap: () async {
+                        final scaffoldMessenger = ScaffoldMessenger.of(context);
+                        Navigator.pop(context);
+                        try {
+                          await ExcelService.importFromExcel();
+                          scaffoldMessenger.showSnackBar(
+                            const SnackBar(
+                              content: Text('Import completed successfully.'),
+                            ),
+                          );
+                        } catch (e) {
+                          scaffoldMessenger.showSnackBar(
+                            SnackBar(content: Text('Import failed: $e')),
+                          );
+                        }
+                      },
+                    ),
                 ],
               ),
             ),

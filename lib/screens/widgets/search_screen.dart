@@ -7,14 +7,17 @@ import '../../../tables/category/category_model.dart';
 import '../../../tables/category/category_detail.dart';
 import '../../../tables/transactions/transactions_controller.dart';
 import 'transaction_detail.dart';
+import '../../core/auth_controller.dart';
 
 class SearchScreen extends StatefulWidget {
   final SettingsController settingsController;
+  final AuthController authController;
   final String initialSearchContext;
 
   const SearchScreen({
     super.key,
     required this.settingsController,
+    required this.authController,
     required this.initialSearchContext,
   });
 
@@ -151,6 +154,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   builder: (_) => CategoryDetail(
                     category: category,
                     settingsController: widget.settingsController,
+                    authController: widget.authController,
                   ),
                 ),
               ).then((_) {
@@ -226,6 +230,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   builder: (context) => TransactionDetailDialog(
                     tx: tx,
                     settingsController: widget.settingsController,
+                    authController: widget.authController,
                     onRefresh: () => _performSearch(_searchController.text),
                   ),
                 );

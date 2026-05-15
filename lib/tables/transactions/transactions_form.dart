@@ -8,6 +8,7 @@ import '../category/category_form.dart';
 import '../../core/widgets/searchable_selector.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/utils.dart';
+import '../../core/auth_controller.dart';
 
 class TransactionForm extends StatefulWidget {
   final TransactionModel? transaction;
@@ -15,6 +16,7 @@ class TransactionForm extends StatefulWidget {
   final int? initialToCategoryId;
   final double? initialAmount;
   final String? initialDescription;
+  final AuthController authController;
 
   const TransactionForm({
     super.key,
@@ -23,10 +25,12 @@ class TransactionForm extends StatefulWidget {
     this.initialToCategoryId,
     this.initialAmount,
     this.initialDescription,
+    required this.authController,
   });
 
   static Future<bool?> show(
     BuildContext context, {
+    required AuthController authController,
     TransactionModel? transaction,
     int? initialFromCategoryId,
     int? initialToCategoryId,
@@ -42,6 +46,7 @@ class TransactionForm extends StatefulWidget {
           bottom: MediaQuery.of(context).viewInsets.bottom,
         ),
         child: TransactionForm(
+          authController: authController,
           transaction: transaction,
           initialFromCategoryId: initialFromCategoryId,
           initialToCategoryId: initialToCategoryId,
@@ -446,27 +451,35 @@ class _TransactionFormState extends State<TransactionForm> {
         _updateBalances();
         _jumpToNextEmptyField();
       },
-      addNewLabel: "Add New Category",
-      onAddNew: () async {
-        final result = await Navigator.push<dynamic>(
-          context,
-          MaterialPageRoute(builder: (context) => const CategoryForm()),
-        );
+      addNewLabel: widget.authController.can(AppPermission.createCategory)
+          ? "Add New Category"
+          : null,
+      onAddNew: widget.authController.can(AppPermission.createCategory)
+          ? () async {
+              final result = await Navigator.push<dynamic>(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => CategoryForm(
+                    authController: widget.authController,
+                  ),
+                ),
+              );
 
-        if (result != null) {
-          await loadCategories();
-          if (result is CategoryModel) {
-            if (isTo) {
-              selectedToCategoryId = result.id;
-            } else {
-              selectedFromCategoryId = result.id;
+              if (result != null) {
+                await loadCategories();
+                if (result is CategoryModel) {
+                  if (isTo) {
+                    selectedToCategoryId = result.id;
+                  } else {
+                    selectedFromCategoryId = result.id;
+                  }
+                  _uiRefresh.value++;
+                }
+                if (!mounted) return;
+                _jumpToNextEmptyField();
+              }
             }
-            _uiRefresh.value++;
-          }
-          if (!mounted) return;
-          _jumpToNextEmptyField();
-        }
-      },
+          : null,
     );
   }
 
@@ -948,7 +961,8 @@ class _TransactionFormState extends State<TransactionForm> {
                   : colorScheme.onSurface,
             ),
           ),
-          if (cat != null) ...[
+          if (cat != null &&
+              widget.authController.can(AppPermission.viewCategoryBalanceDetail)) ...[
             const SizedBox(height: 4),
             Text(
               "₹${CurrencyFormatter.format(currentBalance ?? 0.0)}",

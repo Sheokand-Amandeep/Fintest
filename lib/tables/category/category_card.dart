@@ -2,19 +2,24 @@ import 'package:flutter/material.dart';
 import 'category_model.dart';
 import '../type/type_model.dart';
 import '../../core/utils.dart';
+import '../../core/auth_controller.dart';
 
 class CategoryCard extends StatelessWidget {
   final CategoryModel category;
   final double balance;
+  final AuthController authController;
+  final bool isPnlView;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
+  final VoidCallback? onLongPress;
 
   const CategoryCard({
     super.key,
     required this.category,
     required this.balance,
+    required this.authController,
+    required this.isPnlView,
     required this.onTap,
-    required this.onLongPress,
+    this.onLongPress,
   });
 
   @override
@@ -78,13 +83,21 @@ class CategoryCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            "₹${CurrencyFormatter.format(balance)}",
-                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w900,
-                                  color: color,
-                                ),
-                          ),
+                          if (isPnlView
+                              ? authController
+                                  .can(AppPermission.viewCategoryBalancePnl)
+                              : authController
+                                  .can(AppPermission.viewCategoryBalanceView))
+                            Text(
+                              "₹${CurrencyFormatter.format(balance)}",
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w900,
+                                    color: color,
+                                  ),
+                            ),
                           if (category.isActive == false)
                             const Icon(
                               Icons.visibility_off_outlined,

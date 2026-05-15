@@ -5,25 +5,30 @@ import '../../core/utils.dart';
 import 'transactions_form.dart';
 import '../../screens/widgets/transaction_detail.dart';
 import '../../core/settings_controller.dart';
+import '../../core/auth_controller.dart';
 
 class TransactionListView extends StatefulWidget {
   final List<Map<String, dynamic>> transactions;
   final SettingsController settingsController;
+  final AuthController authController;
   final VoidCallback onRefresh;
   final String? title;
   final int? maxItems;
   final bool isSliver;
   final int? focusCategoryId;
+  final bool hideMonthHeader;
 
   const TransactionListView({
     super.key,
     required this.transactions,
     required this.settingsController,
+    required this.authController,
     required this.onRefresh,
     this.title,
     this.maxItems,
     this.isSliver = false,
     this.focusCategoryId,
+    this.hideMonthHeader = false,
   });
 
   @override
@@ -52,16 +57,20 @@ class _TransactionListViewState extends State<TransactionListView> {
   }
 
   void _processTransactions() {
-    final transactions = widget.maxItems != null
+    // 1. Calculate net changes using the FULL list of transactions
+    final allGrouped = _groupTransactions(widget.transactions);
+    _netChanges = {
+      for (var key in allGrouped.keys)
+        key: _calculateNetChange(allGrouped[key]!),
+    };
+
+    // 2. Truncate transactions for display
+    final displayTransactions = widget.maxItems != null
         ? widget.transactions.take(widget.maxItems!).toList()
         : widget.transactions;
 
-    _groupedTransactions = _groupTransactions(transactions);
+    _groupedTransactions = _groupTransactions(displayTransactions);
     _groupKeys = _groupedTransactions.keys.toList();
-    _netChanges = {
-      for (var key in _groupKeys)
-        key: _calculateNetChange(_groupedTransactions[key]!),
-    };
   }
 
   Future<void> _toggleTransactionActive(TransactionModel transaction) async {
@@ -194,20 +203,22 @@ class _TransactionListViewState extends State<TransactionListView> {
       slivers.add(
         SliverMainAxisGroup(
           slivers: [
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _MonthHeaderDelegate(
-                month: key,
-                netChange: netChange,
-                colorScheme: colorScheme,
+            if (!widget.hideMonthHeader)
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _MonthHeaderDelegate(
+                  month: key,
+                  netChange: netChange,
+                  colorScheme: colorScheme,
+                ),
               ),
-            ),
             SliverList(
               delegate: SliverChildBuilderDelegate((context, index) {
                 final tx = groupTransactions[index];
                 return TransactionListItem(
                   tx: tx,
                   settingsController: widget.settingsController,
+                  authController: widget.authController,
                   focusCategoryId: widget.focusCategoryId,
                   onRefresh: widget.onRefresh,
                   onDelete: (id) => _showDeleteDialog(id),
@@ -301,6 +312,7 @@ class _MonthHeaderDelegate extends SliverPersistentHeaderDelegate {
 class TransactionListItem extends StatelessWidget {
   final Map<String, dynamic> tx;
   final SettingsController settingsController;
+  final AuthController authController;
   final int? focusCategoryId;
   final VoidCallback onRefresh;
   final Function(int) onDelete;
@@ -310,6 +322,7 @@ class TransactionListItem extends StatelessWidget {
     super.key,
     required this.tx,
     required this.settingsController,
+    required this.authController,
     this.focusCategoryId,
     required this.onRefresh,
     required this.onDelete,
@@ -337,8 +350,19 @@ class TransactionListItem extends StatelessWidget {
     final color = _getTransactionColor(tx);
     final date = DateTime.parse(tx['date']);
 
+    final canEdit = authController.can(AppPermission.updateTransaction);
+    final canToggleActive =
+        authController.can(AppPermission.changeTransactionActiveStatus);
+
     return Dismissible(
       key: ValueKey(tx['id']),
+      direction: (canEdit && canToggleActive)
+          ? DismissDirection.horizontal
+          : canEdit
+              ? DismissDirection.startToEnd
+              : canToggleActive
+                  ? DismissDirection.endToStart
+                  : DismissDirection.none,
       background: Container(
         margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
         decoration: BoxDecoration(
@@ -366,6 +390,7 @@ class TransactionListItem extends StatelessWidget {
         if (direction == DismissDirection.startToEnd) {
           final result = await TransactionForm.show(
             context,
+            authController: authController,
             transaction: transactionModel,
           );
           if (result == true) onRefresh();
@@ -402,11 +427,14 @@ class TransactionListItem extends StatelessWidget {
                   builder: (context) => TransactionDetailDialog(
                     tx: tx,
                     settingsController: settingsController,
+                    authController: authController,
                     onRefresh: onRefresh,
                   ),
                 );
               },
-              onLongPress: () => onDelete(tx['id']),
+              onLongPress: authController.can(AppPermission.deleteTransaction)
+                  ? () => onDelete(tx['id'])
+                  : null,
               borderRadius: BorderRadius.circular(20),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -444,7 +472,8 @@ class TransactionListItem extends StatelessWidget {
                             style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
-                          if (tx['description'] != null &&
+                          if (authController.can(AppPermission.viewTransactionDescription) &&
+                              tx['description'] != null &&
                               tx['description'].toString().isNotEmpty)
                             Text(
                               tx['description'],
