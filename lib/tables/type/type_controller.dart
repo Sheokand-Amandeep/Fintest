@@ -66,6 +66,46 @@ class TypeController {
     return await db.delete('type', where: 'id = ?', whereArgs: [id]);
   }
 
+  Future<bool> canDeleteType(int id) async {
+    final db = await DatabaseService.database;
+    final result = await db.query(
+      'category',
+      where: 'typeId = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    return result.isEmpty;
+  }
+
+  Future<void> deleteTypeWithCategories(int id) async {
+    final db = await DatabaseService.database;
+    await db.transaction((txn) async {
+      // Find all categories for this type
+      final categories = await txn.query(
+        'category',
+        columns: ['id'],
+        where: 'typeId = ?',
+        whereArgs: [id],
+      );
+
+      for (var cat in categories) {
+        final catId = cat['id'] as int;
+        // Delete all transactions for each category
+        await txn.delete(
+          'transactions',
+          where: 'fromCategoryId = ? OR toCategoryId = ?',
+          whereArgs: [catId, catId],
+        );
+      }
+
+      // Delete all categories for this type
+      await txn.delete('category', where: 'typeId = ?', whereArgs: [id]);
+
+      // Finally delete the type
+      await txn.delete('type', where: 'id = ?', whereArgs: [id]);
+    });
+  }
+
   /// Checks if a type with the given [name] already exists.
   /// 
   /// [excludeId]: Optional ID to ignore (useful when checking uniqueness during an edit).
@@ -111,6 +151,22 @@ class TypeController {
       total += balances[cid] ?? 0.0;
     }
     return total;
+  }
+
+  /// Toggles the [isActive] status for a list of type [ids].
+  Future<void> toggleActive(List<int> ids, bool isActive) async {
+    if (ids.isEmpty) return;
+    final db = await DatabaseService.database;
+    await db.transaction((txn) async {
+      for (var id in ids) {
+        await txn.update(
+          'type',
+          {'isActive': isActive ? 1 : 0},
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+      }
+    });
   }
 }
 

@@ -6,6 +6,7 @@ import 'transactions_form.dart';
 import '../../screens/widgets/transaction_detail.dart';
 import '../../core/settings_controller.dart';
 import '../../core/auth_controller.dart';
+import '../../screens/widgets/sticky_header_sliver_group.dart';
 
 class TransactionListView extends StatefulWidget {
   final List<Map<String, dynamic>> transactions;
@@ -17,6 +18,9 @@ class TransactionListView extends StatefulWidget {
   final bool isSliver;
   final int? focusCategoryId;
   final bool hideMonthHeader;
+  final Set<int>? selectedIds;
+  final Function(int)? onSelectionChanged;
+  final Function(List<int>)? onDeleteSelected;
 
   const TransactionListView({
     super.key,
@@ -29,6 +33,9 @@ class TransactionListView extends StatefulWidget {
     this.isSliver = false,
     this.focusCategoryId,
     this.hideMonthHeader = false,
+    this.selectedIds,
+    this.onSelectionChanged,
+    this.onDeleteSelected,
   });
 
   @override
@@ -113,6 +120,7 @@ class _TransactionListViewState extends State<TransactionListView> {
   ) {
     Map<String, List<Map<String, dynamic>>> grouped = {};
     for (var tx in txns) {
+      if (tx['date'] == null) continue;
       final date = DateTime.parse(tx['date']);
       final key = _getMonthYearKey(date);
       if (!grouped.containsKey(key)) {
@@ -138,13 +146,14 @@ class _TransactionListViewState extends State<TransactionListView> {
       "Nov",
       "Dec",
     ];
-    return "${months[date.month - 1]} ${date.year.toString().substring(2)}";
+    final yearShort = (date.year % 100).toString().padLeft(2, '0');
+    return "${months[date.month - 1]} $yearShort";
   }
 
   double _calculateNetChange(List<Map<String, dynamic>> txns) {
     double net = 0.0;
     for (var tx in txns) {
-      final amount = (tx['amount'] as num).toDouble();
+      final amount = (tx['amount'] as num?)?.toDouble() ?? 0.0;
 
       if (widget.focusCategoryId != null) {
         if (tx['toCategoryId'] == widget.focusCategoryId) net += amount;
@@ -193,7 +202,6 @@ class _TransactionListViewState extends State<TransactionListView> {
   }
 
   List<Widget> _buildTransactionSlivers(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final slivers = <Widget>[];
 
     for (var key in _groupKeys) {
@@ -201,20 +209,61 @@ class _TransactionListViewState extends State<TransactionListView> {
       final netChange = _netChanges[key] ?? 0.0;
 
       slivers.add(
-        SliverMainAxisGroup(
+        StickyHeaderSliverGroup(
+          header: !widget.hideMonthHeader
+              ? Container(
+                  alignment: Alignment.center,
+                  margin: const EdgeInsets.only(
+                    top: 8,
+                    bottom: 2,
+                    left: 1,
+                    right: 1,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.grey.withValues(alpha: 0.05),
+                    borderRadius: BorderRadius.circular(10),
+                    border: const Border(
+                      left: BorderSide(color: AppColors.primary, width: 3),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        key.toUpperCase(),
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.6),
+                          letterSpacing: 1.5,
+                        ),
+                      ),
+                      Text(
+                        "NET: ${netChange >= 0 ? '+' : ''}${CurrencyFormatter.format(netChange)}",
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          color: netChange >= 0
+                              ? AppColors.green
+                              : AppColors.red,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : const SizedBox.shrink(),
+          height: widget.hideMonthHeader ? 0 : 36,
           slivers: [
-            if (!widget.hideMonthHeader)
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _MonthHeaderDelegate(
-                  month: key,
-                  netChange: netChange,
-                  colorScheme: colorScheme,
-                ),
-              ),
             SliverList(
               delegate: SliverChildBuilderDelegate((context, index) {
                 final tx = groupTransactions[index];
+                final isSelected =
+                    widget.selectedIds?.contains(tx['id']) ?? false;
+                final isSelectionMode = widget.selectedIds?.isNotEmpty ?? false;
                 return TransactionListItem(
                   tx: tx,
                   settingsController: widget.settingsController,
@@ -224,6 +273,9 @@ class _TransactionListViewState extends State<TransactionListView> {
                   onDelete: (id) => _showDeleteDialog(id),
                   onToggleActive: (transaction) =>
                       _toggleTransactionActive(transaction),
+                  isSelected: isSelected,
+                  isSelectionMode: isSelectionMode,
+                  onSelectionChanged: widget.onSelectionChanged,
                 );
               }, childCount: groupTransactions.length),
             ),
@@ -236,79 +288,6 @@ class _TransactionListViewState extends State<TransactionListView> {
   }
 }
 
-class _MonthHeaderDelegate extends SliverPersistentHeaderDelegate {
-  final String month;
-  final double netChange;
-  final ColorScheme colorScheme;
-
-  const _MonthHeaderDelegate({
-    required this.month,
-    required this.netChange,
-    required this.colorScheme,
-  });
-
-  static const double _height = 36;
-
-  @override
-  double get minExtent => _height;
-
-  @override
-  double get maxExtent => _height;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    return Material(
-      color: colorScheme.surface,
-      elevation: overlapsContent ? 2 : 0,
-      child: Container(
-        alignment: Alignment.center,
-        margin: const EdgeInsets.only(top: 8, bottom: 2, left: 1, right: 1),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: AppColors.grey.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular(10),
-          border: const Border(
-            left: BorderSide(color: AppColors.primary, width: 3),
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              month.toUpperCase(),
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w900,
-                color: Theme.of(
-                  context,
-                ).colorScheme.onSurface.withValues(alpha: 0.6),
-                letterSpacing: 1.5,
-              ),
-            ),
-            Text(
-              "NET: ${netChange >= 0 ? '+' : ''}\u20B9${CurrencyFormatter.format(netChange)}",
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w900,
-                color: netChange >= 0 ? AppColors.green : AppColors.red,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  bool shouldRebuild(covariant _MonthHeaderDelegate oldDelegate) {
-    return month != oldDelegate.month ||
-        netChange != oldDelegate.netChange ||
-        colorScheme != oldDelegate.colorScheme;
-  }
-}
-
 class TransactionListItem extends StatelessWidget {
   final Map<String, dynamic> tx;
   final SettingsController settingsController;
@@ -317,6 +296,9 @@ class TransactionListItem extends StatelessWidget {
   final VoidCallback onRefresh;
   final Function(int) onDelete;
   final Function(TransactionModel) onToggleActive;
+  final bool isSelected;
+  final bool isSelectionMode;
+  final Function(int)? onSelectionChanged;
 
   const TransactionListItem({
     super.key,
@@ -327,6 +309,9 @@ class TransactionListItem extends StatelessWidget {
     required this.onRefresh,
     required this.onDelete,
     required this.onToggleActive,
+    this.isSelected = false,
+    this.isSelectionMode = false,
+    this.onSelectionChanged,
   });
 
   Color _getTransactionColor(Map<String, dynamic> tx) {
@@ -348,21 +333,26 @@ class TransactionListItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final transactionModel = TransactionModel.fromMap(tx);
     final color = _getTransactionColor(tx);
+    if (tx['date'] == null) return const SizedBox.shrink();
     final date = DateTime.parse(tx['date']);
 
     final canEdit = authController.can(AppPermission.updateTransaction);
-    final canToggleActive =
-        authController.can(AppPermission.changeTransactionActiveStatus);
+    final canToggleActive = authController.can(
+      AppPermission.changeTransactionActiveStatus,
+    );
+    final canMultiSelect = authController.can(
+      AppPermission.multiSelectTransaction,
+    );
 
     return Dismissible(
       key: ValueKey(tx['id']),
       direction: (canEdit && canToggleActive)
           ? DismissDirection.horizontal
           : canEdit
-              ? DismissDirection.startToEnd
-              : canToggleActive
-                  ? DismissDirection.endToStart
-                  : DismissDirection.none,
+          ? DismissDirection.startToEnd
+          : canToggleActive
+          ? DismissDirection.endToStart
+          : DismissDirection.none,
       background: Container(
         margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
         decoration: BoxDecoration(
@@ -416,23 +406,34 @@ class TransactionListItem extends StatelessWidget {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
               side: BorderSide(
-                color: Colors.grey.withValues(alpha: 0.1),
-                width: 1,
+                color: isSelected
+                    ? Theme.of(context).primaryColor
+                    : Colors.grey.withValues(alpha: 0.1),
+                width: isSelected ? 2 : 1,
               ),
             ),
+            color: isSelected
+                ? Theme.of(context).primaryColor.withValues(alpha: 0.05)
+                : null,
             child: InkWell(
               onTap: () async {
-                await showDialog(
-                  context: context,
-                  builder: (context) => TransactionDetailDialog(
-                    tx: tx,
-                    settingsController: settingsController,
-                    authController: authController,
-                    onRefresh: onRefresh,
-                  ),
-                );
+                if (isSelectionMode && onSelectionChanged != null) {
+                  onSelectionChanged!(tx['id']);
+                } else {
+                  await showDialog(
+                    context: context,
+                    builder: (context) => TransactionDetailDialog(
+                      tx: tx,
+                      settingsController: settingsController,
+                      authController: authController,
+                      onRefresh: onRefresh,
+                    ),
+                  );
+                }
               },
-              onLongPress: authController.can(AppPermission.deleteTransaction)
+              onLongPress: canMultiSelect && onSelectionChanged != null
+                  ? () => onSelectionChanged!(tx['id'])
+                  : canEdit || canToggleActive
                   ? () => onDelete(tx['id'])
                   : null,
               borderRadius: BorderRadius.circular(20),
@@ -443,6 +444,15 @@ class TransactionListItem extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
+                    if (isSelected)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: Icon(
+                          Icons.check_circle,
+                          color: Theme.of(context).primaryColor,
+                          size: 20,
+                        ),
+                      ),
                     Container(
                       width: 28,
                       height: 28,
@@ -472,7 +482,9 @@ class TransactionListItem extends StatelessWidget {
                             style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
-                          if (authController.can(AppPermission.viewTransactionDescription) &&
+                          if (authController.can(
+                                AppPermission.viewTransactionDescription,
+                              ) &&
                               tx['description'] != null &&
                               tx['description'].toString().isNotEmpty)
                             Text(
@@ -495,7 +507,9 @@ class TransactionListItem extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          "₹${CurrencyFormatter.format((tx['amount'] as num).toDouble())}",
+                          CurrencyFormatter.format(
+                            (tx['amount'] as num?)?.toDouble() ?? 0.0,
+                          ),
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(
                                 fontWeight: FontWeight.w900,

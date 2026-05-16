@@ -139,14 +139,6 @@ class TransactionController {
     if (getActiveOnly) {
       conditions.add('COALESCE(t.isActive, 1) = ?');
       args.add(1);
-      conditions.add('COALESCE(fc.isActive, 1) = ?');
-      args.add(1);
-      conditions.add('COALESCE(tc.isActive, 1) = ?');
-      args.add(1);
-      conditions.add('COALESCE(ft.isActive, 1) = ?');
-      args.add(1);
-      conditions.add('COALESCE(tt.isActive, 1) = ?');
-      args.add(1);
     }
 
     /// Date filter
@@ -268,6 +260,22 @@ class TransactionController {
       where: 'id = ?',
       whereArgs: [transaction.id],
     );
+  }
+
+  /// Toggles the [isActive] status for a list of transaction [ids].
+  Future<void> toggleActive(List<int> ids, bool isActive) async {
+    if (ids.isEmpty) return;
+    final db = await DatabaseService.database;
+    await db.transaction((txn) async {
+      for (var id in ids) {
+        await txn.update(
+          'transactions',
+          {'isActive': isActive ? 1 : 0},
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+      }
+    });
   }
 
   Future<int> deleteTransaction(int id) async {

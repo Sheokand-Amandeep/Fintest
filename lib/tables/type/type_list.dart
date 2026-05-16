@@ -7,12 +7,14 @@ import 'type_detail.dart';
 import '../../core/settings_controller.dart';
 import 'package:fintracker/core/auth_controller.dart';
 import '../../core/utils.dart';
+import '../../screens/mixins/multi_select_mixin.dart';
 
 class TypeCard extends StatelessWidget {
   final TypeModel type;
   final double balance;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
+  final bool isSelected;
 
   const TypeCard({
     super.key,
@@ -20,6 +22,7 @@ class TypeCard extends StatelessWidget {
     required this.balance,
     required this.onTap,
     required this.onLongPress,
+    this.isSelected = false,
   });
 
   @override
@@ -29,8 +32,16 @@ class TypeCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: Colors.grey.withValues(alpha: 0.1), width: 1),
+        side: BorderSide(
+          color: isSelected
+              ? Theme.of(context).primaryColor
+              : Colors.grey.withValues(alpha: 0.1),
+          width: isSelected ? 2 : 1,
+        ),
       ),
+      color: isSelected
+          ? Theme.of(context).primaryColor.withValues(alpha: 0.05)
+          : null,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
@@ -39,6 +50,15 @@ class TypeCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           child: Row(
             children: [
+              if (isSelected)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Icon(
+                    Icons.check_circle,
+                    color: Theme.of(context).primaryColor,
+                    size: 20,
+                  ),
+                ),
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
@@ -77,7 +97,7 @@ class TypeCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    "₹${CurrencyFormatter.format(balance)}",
+                    CurrencyFormatter.format(balance),
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: balance >= -0.005
@@ -115,13 +135,14 @@ class TypeList extends StatefulWidget {
   State<TypeList> createState() => _TypeListState();
 }
 
-class _TypeListState extends State<TypeList> {
+class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
   final TypeController controller = TypeController();
   late final ValueNotifier<Future<Map<String, dynamic>>> _dataFutureNotifier;
 
   @override
   void initState() {
     super.initState();
+    initMultiSelect();
     _dataFutureNotifier = ValueNotifier(_fetchTypesAndBalances());
     widget.settingsController.addListener(_onSettingsChanged);
   }
@@ -138,26 +159,179 @@ class _TypeListState extends State<TypeList> {
     _dataFutureNotifier.value = _fetchTypesAndBalances();
   }
 
-  void showDeleteDialog(TypeModel type) {
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text("Delete Type"),
+  void showDeleteDialog(TypeModel type) async {
+    final canDelete = await controller.canDeleteType(type.id!);
+    final hasCascadePermission =
+        widget.authController.can(AppPermission.deleteTypeWithCategories);
+
+    if (!context.mounted) return;
+
+    if (!canDelete && !hasCascadePermission) {
+      showDialog(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text("Cannot Delete"),
           content: const Text(
-            "Are you sure? This cannot be undone if categories exist for this type.",
+            "This type has categories associated with it and cannot be deleted.",
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text("OK"),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(canDelete ? "Delete Type" : "Cascade Delete Type"),
+          content: Text(
+            canDelete
+                ? "Are you sure you want to delete this type?"
+                : "Warning: This type has categories and transactions. Deleting it will delete ALL categories and transactions associated with it. This cannot be undone. Are you sure?",
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
               child: const Text("Cancel"),
             ),
             TextButton(
               onPressed: () async {
-                await controller.deleteType(type.id!);
-                if (!context.mounted) return;
-                Navigator.pop(context);
+                if (canDelete) {
+                  await controller.deleteType(type.id!);
+                } else {
+                  await controller.deleteTypeWithCategories(type.id!);
+                }
+                if (!dialogContext.mounted) return;
+                Navigator.pop(dialogContext);
                 _dataFutureNotifier.value = _fetchTypesAndBalances();
+              },
+              child: Text(
+                canDelete ? "Delete" : "DELETE EVERYTHING",
+                style: TextStyle(color: canDelete ? null : Colors.red),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  bool _canDeleteSelection = false;
+
+  void _onTypeSelectionChanged(int typeId) async {
+    setState(() {
+      toggleSelection(typeId);
+    });
+
+    // Update delete button visibility
+    bool anyDeletable = false;
+    final hasCascade =
+        widget.authController.can(AppPermission.deleteTypeWithCategories);
+
+    for (var sid in selectedIds) {
+      final canDelete = await controller.canDeleteType(sid);
+      if (canDelete || hasCascade) {
+        anyDeletable = true;
+        break;
+      }
+    }
+
+    if (mounted) {
+      setState(() {
+        _canDeleteSelection = anyDeletable;
+      });
+    }
+  }
+
+  void _showBulkToggleActiveDialog(List<int> ids, bool targetState) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(targetState ? "Show Types" : "Hide Types"),
+        content: Text("Are you sure you want to ${targetState ? 'show' : 'hide'} ${ids.length} types?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text("Cancel"),
+          ),
+          TextButton(
+            onPressed: () async {
+              await controller.toggleActive(ids, targetState);
+              if (!dialogContext.mounted) return;
+              Navigator.pop(dialogContext);
+              clearSelection();
+              _dataFutureNotifier.value = _fetchTypesAndBalances();
+            },
+            child: Text(targetState ? "Show" : "Hide"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showBulkDeleteDialog(List<int> typeIds) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text("Bulk Delete Types"),
+          content: Text(
+            "Are you sure you want to delete ${typeIds.length} selected types?",
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text("Cancel"),
+            ),
+            TextButton(
+              onPressed: () async {
+                int deleted = 0;
+                int failed = 0;
+                final hasCascade =
+                    widget.authController.can(AppPermission.deleteTypeWithCategories);
+
+                for (var id in typeIds) {
+                  final canDelete = await controller.canDeleteType(id);
+                  if (canDelete) {
+                    await controller.deleteType(id);
+                    deleted++;
+                  } else if (hasCascade) {
+                    await controller.deleteTypeWithCategories(id);
+                    deleted++;
+                  } else {
+                    failed++;
+                  }
+                }
+
+                if (!dialogContext.mounted) return;
+                Navigator.pop(dialogContext);
+                clearSelection();
+                _dataFutureNotifier.value = _fetchTypesAndBalances();
+
+                if (failed > 0) {
+                  if (!mounted) return;
+                  showDialog(
+                    context: context,
+                    builder: (innerContext) => AlertDialog(
+                      title: const Text("Bulk Delete Result"),
+                      content: Text(
+                        "Successfully deleted $deleted types.\nFailed to delete $failed types because they have categories and you don't have cascade delete permission.",
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(innerContext),
+                          child: const Text("OK"),
+                        ),
+                      ],
+                    ),
+                  );
+                }
               },
               child: const Text("Delete"),
             ),
@@ -190,12 +364,49 @@ class _TypeListState extends State<TypeList> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Category Types',
-          style: Theme.of(
-            context,
-          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-        ),
+        title: isSelectionActive
+            ? Text(
+                "${selectedIds.length} selected",
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              )
+            : Text(
+                'Category Types',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              ),
+        actions: isSelectionActive
+            ? [
+                if (widget.authController.can(AppPermission.toggleTypeActive)) ...[
+                  IconButton(
+                    icon: const Icon(Icons.visibility_off_outlined),
+                    tooltip: "Hide",
+                    onPressed: () => _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), false),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.visibility_outlined),
+                    tooltip: "Show",
+                    onPressed: () => _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), true),
+                  ),
+                ],
+                if (widget.authController.can(AppPermission.deleteType) && _canDeleteSelection)
+                  IconButton(
+                    icon: const Icon(Icons.delete),
+                    onPressed: () =>
+                        _showBulkDeleteDialog(selectedIds.cast<int>().toList()),
+                  ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => setState(() {
+                    clearSelection();
+                    _canDeleteSelection = false;
+                  }),
+                ),
+              ]
+            : null,
       ),
       body: ValueListenableBuilder<Future<Map<String, dynamic>>>(
         valueListenable: _dataFutureNotifier,
@@ -224,6 +435,9 @@ class _TypeListState extends State<TypeList> {
                 itemBuilder: (context, index) {
                   final type = types[index];
                   final balance = balances[type.id] ?? 0.0;
+                  final canMultiSelect =
+                      widget.authController.can(AppPermission.multiSelectType);
+                  final isSelected = selectedIds.contains(type.id);
                   return Dismissible(
                     key: ValueKey(type.id),
                     background: Container(
@@ -282,20 +496,27 @@ class _TypeListState extends State<TypeList> {
                     child: TypeCard(
                       type: type,
                       balance: balance,
+                      isSelected: isSelected,
                       onTap: () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => TypeDetail(
-                              type: type,
-                              settingsController: widget.settingsController,
-                              authController: widget.authController,
+                        if (selectedIds.isNotEmpty) {
+                          _onTypeSelectionChanged(type.id!);
+                        } else {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => TypeDetail(
+                                type: type,
+                                settingsController: widget.settingsController,
+                                authController: widget.authController,
+                              ),
                             ),
-                          ),
-                        );
-                        _dataFutureNotifier.value = _fetchTypesAndBalances();
+                          );
+                          _dataFutureNotifier.value = _fetchTypesAndBalances();
+                        }
                       },
-                      onLongPress: () => showDeleteDialog(type),
+                      onLongPress: canMultiSelect
+                          ? () => _onTypeSelectionChanged(type.id!)
+                          : () => showDeleteDialog(type),
                     ),
                   );
                 },

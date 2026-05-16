@@ -217,7 +217,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
               ),
               trailing: Text(
-                '₹${CurrencyFormatter.format(amount)}',
+                CurrencyFormatter.format(amount),
                 style: const TextStyle(
                   fontFamily: 'Outfit',
                   fontWeight: FontWeight.bold,

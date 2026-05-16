@@ -35,27 +35,31 @@ class CurrencyFormatter {
     }
 
     if (decimalPart == "00") {
-      return "$sign$formattedInteger";
+      return "₹$sign$formattedInteger";
     } else {
       // Remove trailing zero if second digit is 0 (e.g., .40 -> .4)
       if (decimalPart.endsWith("0")) {
         decimalPart = decimalPart.substring(0, 1);
       }
-      return "$sign$formattedInteger.$decimalPart";
+      return "₹$sign$formattedInteger.$decimalPart";
     }
   }
 }
 
+String capitalize(String s) {
+  return s.isNotEmpty ? '${s[0].toUpperCase()}${s.substring(1)}' : '';
+}
+
 class AppColors {
   // Brand colors
-  static const Color primary = Color(0xFF0F766E);   // Deep Teal
-  static const Color accent = Color(0xFFD97706);    // Rich Amber
+  static const Color primary = Color(0xFF0F766E); // Deep Teal
+  static const Color accent = Color(0xFFD97706); // Rich Amber
   static const Color total = Color(0xFF0F766E);
 
   // Semantic financial colors
-  static const Color green = Color(0xFF059669);    // Emerald Green
-  static const Color red = Color(0xFFDC2626);      // Vibrant Red
-  static const Color grey = Color(0xFF64748B);     // Slate Grey
+  static const Color green = Color(0xFF059669); // Emerald Green
+  static const Color red = Color(0xFFDC2626); // Vibrant Red
+  static const Color grey = Color(0xFF64748B); // Slate Grey
 }
 
 class AppStyles {
@@ -64,24 +68,27 @@ class AppStyles {
       color: AppColors.green.withValues(alpha: 0.1),
       blurRadius: 8,
       offset: const Offset(0, 2),
-    )
+    ),
   ];
   static List<BoxShadow> redShadow = [
     BoxShadow(
       color: AppColors.red.withValues(alpha: 0.1),
       blurRadius: 8,
       offset: const Offset(0, 2),
-    )
+    ),
   ];
   static List<BoxShadow> greyShadow = [
     BoxShadow(
       color: AppColors.grey.withValues(alpha: 0.1),
       blurRadius: 8,
       offset: const Offset(0, 2),
-    )
+    ),
   ];
 
-  static IconData getTypeIcon(TypeBehaviour? behaviour, {bool isMyAccount = false}) {
+  static IconData getTypeIcon(
+    TypeBehaviour? behaviour, {
+    bool isMyAccount = false,
+  }) {
     if (behaviour == null) return Icons.help_outline;
 
     switch (behaviour) {
@@ -96,7 +103,10 @@ class AppStyles {
     }
   }
 
-  static Color getTypeColor(TypeBehaviour? behaviour, {bool isMyAccount = false}) {
+  static Color getTypeColor(
+    TypeBehaviour? behaviour, {
+    bool isMyAccount = false,
+  }) {
     if (behaviour == null) return AppColors.grey;
 
     switch (behaviour) {

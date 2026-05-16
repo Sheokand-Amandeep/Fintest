@@ -21,6 +21,7 @@ enum AppPermission {
   changeTransactionActiveStatus,
   searchTransaction,
   bulkActivateTransactions,
+  multiSelectTransaction,
 
   // Category
   viewCategoryBalancePnl,
@@ -33,6 +34,7 @@ enum AppPermission {
   changeCategoryActiveStatus,
   setRelatedTransactionsActive,
   bulkActivateCategories,
+  multiSelectCategory,
 
   // Type
   createType,
@@ -41,6 +43,7 @@ enum AppPermission {
   changeTypeActiveStatus,
   viewTypeBalanceDetail,
   viewTypeBalanceList,
+  multiSelectType,
 
   // Menu
   showInactiveRecords,
@@ -52,6 +55,13 @@ enum AppPermission {
 
   // General
   changeTabOrder,
+
+  // Advanced Deletions
+  deleteCategoryWithTransactions,
+  deleteTypeWithCategories,
+  toggleCategoryActive,
+  toggleTypeActive,
+  toggleTransactionActive,
 }
 
 /// A controller that manages user roles and permissions (RBAC).
@@ -89,6 +99,7 @@ class AuthController extends ChangeNotifier {
         AppPermission.deleteTransaction,
         AppPermission.changeTransactionActiveStatus,
         AppPermission.searchTransaction,
+        AppPermission.multiSelectTransaction,
         AppPermission.viewCategoryBalancePnl,
         AppPermission.viewCategoryBalanceView,
         AppPermission.viewCategoryBalanceDetail,
@@ -96,8 +107,10 @@ class AuthController extends ChangeNotifier {
         AppPermission.createCategory,
         AppPermission.updateCategory,
         AppPermission.changeCategoryActiveStatus,
+        AppPermission.multiSelectCategory,
         AppPermission.viewTypeBalanceDetail,
         AppPermission.viewTypeBalanceList,
+        AppPermission.multiSelectType,
         AppPermission.showInactiveRecords,
         AppPermission.changeTheme,
         AppPermission.viewAppNotes,
@@ -112,6 +125,9 @@ class AuthController extends ChangeNotifier {
         AppPermission.searchTransaction,
         AppPermission.changeTheme,
         AppPermission.viewAppNotes,
+        AppPermission.multiSelectTransaction,
+        AppPermission.multiSelectCategory,
+        AppPermission.multiSelectType,
       },
       UserRole.guest: {
         AppPermission.viewCategoryBalanceView,

@@ -7,10 +7,7 @@ import 'dart:async';
 import '../../core/widgets/searchable_selector.dart';
 import '../../core/auth_controller.dart';
 import '../type/type_form.dart';
-
-String capitalize(String s) {
-  return s.isNotEmpty ? '${s[0].toUpperCase()}${s.substring(1)}' : '';
-}
+import '../../screens/widgets/base_form_layout.dart';
 
 class CategoryForm extends StatefulWidget {
   final CategoryModel? category;
@@ -85,43 +82,6 @@ class _CategoryFormState extends State<CategoryForm> {
     return nameController.text.trim() != initialName ||
         selectedType?.id != initialTypeId ||
         descriptionController.text.trim() != initialDesc;
-  }
-
-  Future<bool> _onWillPop() async {
-    if (!_isDirty()) return true;
-
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          "Unsaved Changes",
-          style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold),
-        ),
-        content: const Text(
-          "You have unsaved changes. Do you want to save them before leaving?",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'discard'),
-            child: Text("Discard", style: TextStyle(color: Colors.red[700])),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'cancel'),
-            child: const Text("Cancel"),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, 'save'),
-            child: const Text("Save"),
-          ),
-        ],
-      ),
-    );
-
-    if (result == 'save') {
-      await saveCategory();
-      return false; // saveCategory handles pop
-    }
-    return result == 'discard';
   }
 
   Future<void> saveCategory() async {
@@ -271,30 +231,14 @@ class _CategoryFormState extends State<CategoryForm> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-        final shouldPop = await _onWillPop();
-        if (shouldPop && context.mounted) {
-          Navigator.of(context).pop();
-        }
-      },
-      child: ValueListenableBuilder<int>(
-        valueListenable: _uiRefresh,
-        builder: (context, _, _) => Scaffold(
-          appBar: AppBar(
-            title: Text(
-              isEditing ? "Edit Category" : "Add Category",
-              style: TextStyle(
-                fontFamily: 'Outfit',
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            elevation: 0,
-          ),
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 120),
+    return ValueListenableBuilder<int>(
+      valueListenable: _uiRefresh,
+      builder:
+          (context, _, _) => BaseFormLayout(
+            title: isEditing ? "Edit Category" : "Add Category",
+            saveButtonText: isEditing ? "Update Category" : "Create Category",
+            onSave: (nameExists || selectedType == null) ? null : saveCategory,
+            isDirty: _isDirty(),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -307,25 +251,22 @@ class _CategoryFormState extends State<CategoryForm> {
                   },
                   onChanged: (value) {
                     if (_debounce?.isActive ?? false) _debounce!.cancel();
-                    _debounce = Timer(
-                      const Duration(milliseconds: 400),
-                      () async {
-                        String name = capitalize(value.trim());
-                        if (name.isEmpty) {
-                          if (!mounted) return;
-                          nameExists = false;
-                          _uiRefresh.value++;
-                          return;
-                        }
-                        bool exists = await controller.categoryExists(
-                          name,
-                          excludeId: widget.category?.id,
-                        );
+                    _debounce = Timer(const Duration(milliseconds: 400), () async {
+                      String name = capitalize(value.trim());
+                      if (name.isEmpty) {
                         if (!mounted) return;
-                        nameExists = exists;
+                        nameExists = false;
                         _uiRefresh.value++;
-                      },
-                    );
+                        return;
+                      }
+                      bool exists = await controller.categoryExists(
+                        name,
+                        excludeId: widget.category?.id,
+                      );
+                      if (!mounted) return;
+                      nameExists = exists;
+                      _uiRefresh.value++;
+                    });
                   },
                   decoration: InputDecoration(
                     labelText: "Category Name",
@@ -333,7 +274,7 @@ class _CategoryFormState extends State<CategoryForm> {
                     errorText: nameExists ? "Category already exists" : null,
                     prefixIcon: const Icon(Icons.label_outline),
                   ),
-                  style: TextStyle(fontFamily: 'Outfit'),
+                  style: const TextStyle(fontFamily: 'Outfit'),
                   autofocus: true,
                 ),
                 const SizedBox(height: 20),
@@ -343,8 +284,6 @@ class _CategoryFormState extends State<CategoryForm> {
                   icon: Icons.category_outlined,
                   onTap: _showTypeSelector,
                 ),
-                const SizedBox(height: 20),
-
                 const SizedBox(height: 20),
                 TextField(
                   controller: descriptionController,
@@ -364,39 +303,11 @@ class _CategoryFormState extends State<CategoryForm> {
                     prefixIcon: Icon(Icons.description_outlined),
                     alignLabelWithHint: true,
                   ),
-                  style: TextStyle(fontFamily: 'Outfit'),
+                  style: const TextStyle(fontFamily: 'Outfit'),
                 ),
               ],
             ),
           ),
-          bottomNavigationBar: AnimatedPadding(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOut,
-            padding: EdgeInsets.only(
-              left: 24,
-              right: 24,
-              bottom: MediaQuery.of(context).viewInsets.bottom > 0
-                  ? MediaQuery.of(context).viewInsets.bottom + 12
-                  : 24,
-              top: 8,
-            ),
-            child: SafeArea(
-              top: false,
-              child: ElevatedButton(
-                onPressed: (nameExists || selectedType == null)
-                    ? null
-                    : saveCategory,
-                child: Text(
-                  isEditing ? "Update Category" : "Create Category",
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 

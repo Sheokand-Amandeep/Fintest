@@ -691,8 +691,46 @@ class CategoryController {
 
   Future<int> deleteCategory(int id) async {
     final db = await DatabaseService.database;
-
     return await db.delete('category', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<bool> canDeleteCategory(int id) async {
+    final db = await DatabaseService.database;
+    final result = await db.query(
+      'transactions',
+      where: 'fromCategoryId = ? OR toCategoryId = ?',
+      whereArgs: [id, id],
+      limit: 1,
+    );
+    return result.isEmpty;
+  }
+
+  Future<void> deleteCategoryWithTransactions(int id) async {
+    final db = await DatabaseService.database;
+    await db.transaction((txn) async {
+      await txn.delete(
+        'transactions',
+        where: 'fromCategoryId = ? OR toCategoryId = ?',
+        whereArgs: [id, id],
+      );
+      await txn.delete('category', where: 'id = ?', whereArgs: [id]);
+    });
+  }
+
+  /// Toggles the [isActive] status for a list of category [ids].
+  Future<void> toggleActive(List<int> ids, bool isActive) async {
+    if (ids.isEmpty) return;
+    final db = await DatabaseService.database;
+    await db.transaction((txn) async {
+      for (var id in ids) {
+        await txn.update(
+          'category',
+          {'isActive': isActive ? 1 : 0},
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+      }
+    });
   }
 
   Future<int> activateAllCategoriesForType(int typeId) async {

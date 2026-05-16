@@ -965,7 +965,7 @@ class _TransactionFormState extends State<TransactionForm> {
               widget.authController.can(AppPermission.viewCategoryBalanceDetail)) ...[
             const SizedBox(height: 4),
             Text(
-              "₹${CurrencyFormatter.format(currentBalance ?? 0.0)}",
+              CurrencyFormatter.format(currentBalance ?? 0.0),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: shouldShowRed

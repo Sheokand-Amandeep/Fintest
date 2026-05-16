@@ -97,7 +97,7 @@ class TransactionDetailDialog extends StatelessWidget {
             const SizedBox(height: 10),
             Center(
               child: Text(
-                "₹${CurrencyFormatter.format(amount)}",
+                CurrencyFormatter.format(amount),
                 style: Theme.of(context).textTheme.displayLarge?.copyWith(
                       fontWeight: FontWeight.w900,
                       color: color,

@@ -12,6 +12,7 @@ import 'category_balance_scope.dart';
 import '../type/type_controller.dart';
 import '../type/type_form.dart';
 import '../type/type_detail.dart';
+import '../../screens/mixins/multi_select_mixin.dart';
 
 class CategoryList extends StatefulWidget {
   final SettingsController settingsController;
@@ -33,7 +34,7 @@ class _TypeHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   const _TypeHeaderDelegate({required this.child});
 
-  static const double _height = 43;
+  static const double _height = 36;
 
   @override
   double get minExtent => _height;
@@ -60,7 +61,7 @@ class _TypeHeaderDelegate extends SliverPersistentHeaderDelegate {
   }
 }
 
-class _CategoryListState extends State<CategoryList> {
+class _CategoryListState extends State<CategoryList> with MultiSelectMixin<CategoryModel> {
   CategoryController controller = CategoryController();
   final TypeController typeController = TypeController();
   final GlobalKey _fabKey = GlobalKey();
@@ -113,9 +114,123 @@ class _CategoryListState extends State<CategoryList> {
   @override
   void initState() {
     super.initState();
+    initMultiSelect();
     _dataFutureNotifier = ValueNotifier(_fetchAndFilterData());
     _netFutureNotifier = ValueNotifier(_isPnlView ? _fetchNet() : null);
     widget.settingsController.addListener(_onSettingsChanged);
+  }
+
+  bool _canDeleteSelection = false;
+
+  void _onSelectionChanged(int id) async {
+    setState(() {
+      toggleSelection(id);
+    });
+    
+    // Update delete button visibility
+    bool anyDeletable = false;
+    final hasCascade = widget.authController.can(AppPermission.deleteCategoryWithTransactions);
+    
+    for (var sid in selectedIds) {
+      final canDelete = await controller.canDeleteCategory(sid);
+      if (canDelete || hasCascade) {
+        anyDeletable = true;
+        break;
+      }
+    }
+    
+    if (mounted) {
+      setState(() {
+        _canDeleteSelection = anyDeletable;
+      });
+    }
+  }
+
+  void _showBulkDeleteDialog(List<int> ids) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Delete Categories"),
+        content: Text("Are you sure you want to delete ${ids.length} selected categories?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Cancel"),
+          ),
+          TextButton(
+            onPressed: () async {
+              int deleted = 0;
+              int failed = 0;
+              final hasCascade = widget.authController
+                  .can(AppPermission.deleteCategoryWithTransactions);
+
+              for (var id in ids) {
+                final canDelete = await controller.canDeleteCategory(id);
+                if (canDelete) {
+                  await controller.deleteCategory(id);
+                  deleted++;
+                } else if (hasCascade) {
+                  await controller.deleteCategoryWithTransactions(id);
+                  deleted++;
+                } else {
+                  failed++;
+                }
+              }
+
+              if (!context.mounted) return;
+              Navigator.pop(context);
+              clearSelection();
+              _refreshData();
+
+              if (failed > 0) {
+                showDialog(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text("Bulk Delete Result"),
+                    content: Text(
+                      "Successfully deleted $deleted categories.\nFailed to delete $failed categories because they have transactions and you don't have cascade delete permission.",
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text("OK"),
+                      ),
+                    ],
+                  ),
+                );
+              }
+            },
+            child: const Text("Delete"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showBulkToggleActiveDialog(List<int> ids, bool targetState) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(targetState ? "Show Categories" : "Hide Categories"),
+        content: Text("Are you sure you want to ${targetState ? 'show' : 'hide'} ${ids.length} categories?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text("Cancel"),
+          ),
+          TextButton(
+            onPressed: () async {
+              await controller.toggleActive(ids, targetState);
+              if (!dialogContext.mounted) return;
+              Navigator.pop(dialogContext);
+              clearSelection();
+              _refreshData();
+            },
+            child: Text(targetState ? "Show" : "Hide"),
+          ),
+        ],
+      ),
+    );
   }
 
   void _loadData() {
@@ -144,7 +259,7 @@ class _CategoryListState extends State<CategoryList> {
       behaviours: widget.allowedBehaviours,
     );
 
-    final catIds = cats.map((c) => c.id!).toList();
+    final catIds = cats.map((c) => c.id).whereType<int>().toList();
     final balances = await controller.getBalancesForCategories(
       catIds,
       date: _isPnlView ? null : widget.settingsController.balanceDate,
@@ -152,6 +267,7 @@ class _CategoryListState extends State<CategoryList> {
     );
 
     List<CategoryModel> filtered = cats.where((cat) {
+      if (cat.id == null) return false;
       final balance = balances[cat.id!] ?? 0.0;
       return balance.abs() >= 0.005;
     }).toList();
@@ -261,6 +377,39 @@ class _CategoryListState extends State<CategoryList> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: isSelectionActive
+          ? AppBar(
+              title: Text("${selectedIds.length} selected"),
+              actions: [
+                if (widget.authController.can(AppPermission.toggleCategoryActive)) ...[
+                  IconButton(
+                    icon: const Icon(Icons.visibility_off_outlined),
+                    tooltip: "Hide",
+                    onPressed: () => _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), false),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.visibility_outlined),
+                    tooltip: "Show",
+                    onPressed: () => _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), true),
+                  ),
+                ],
+                if (widget.authController.can(AppPermission.deleteCategory) && _canDeleteSelection)
+                  IconButton(
+                    icon: const Icon(Icons.delete),
+                    onPressed: () => _showBulkDeleteDialog(
+                      selectedIds.cast<int>().toList(),
+                    ),
+                  ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => setState(() {
+                    clearSelection();
+                    _canDeleteSelection = false;
+                  }),
+                ),
+              ],
+            )
+          : null,
       body:
           ValueListenableBuilder<
             Future<
@@ -358,10 +507,12 @@ class _CategoryListState extends State<CategoryList> {
                             balances,
                           );
 
-                          final canEditType =
-                              widget.authController.can(AppPermission.updateType);
-                          final canToggleType = widget.authController
-                              .can(AppPermission.changeTypeActiveStatus);
+                          final canEditType = widget.authController.can(
+                            AppPermission.updateType,
+                          );
+                          final canToggleType = widget.authController.can(
+                            AppPermission.changeTypeActiveStatus,
+                          );
 
                           return [
                             SizedBox(
@@ -371,10 +522,10 @@ class _CategoryListState extends State<CategoryList> {
                                 direction: (canEditType && canToggleType)
                                     ? DismissDirection.horizontal
                                     : canEditType
-                                        ? DismissDirection.startToEnd
-                                        : canToggleType
-                                            ? DismissDirection.endToStart
-                                            : DismissDirection.none,
+                                    ? DismissDirection.startToEnd
+                                    : canToggleType
+                                    ? DismissDirection.endToStart
+                                    : DismissDirection.none,
                                 background: Container(
                                   margin: const EdgeInsets.only(
                                     top: 4,
@@ -432,8 +583,9 @@ class _CategoryListState extends State<CategoryList> {
                                 },
                                 child: InkWell(
                                   onTap: () async {
-                                    if (!widget.authController
-                                        .can(AppPermission.viewTypeBalanceDetail)) {
+                                    if (!widget.authController.can(
+                                      AppPermission.viewTypeBalanceDetail,
+                                    )) {
                                       return;
                                     }
                                     await Navigator.push(
@@ -449,8 +601,10 @@ class _CategoryListState extends State<CategoryList> {
                                     );
                                     _refreshData();
                                   },
-                                  onLongPress: widget.authController
-                                          .can(AppPermission.deleteType)
+                                  onLongPress:
+                                      widget.authController.can(
+                                        AppPermission.deleteType,
+                                      )
                                       ? () => _showTypeDeleteDialog(type)
                                       : null,
                                   borderRadius: BorderRadius.circular(10),
@@ -526,22 +680,26 @@ class _CategoryListState extends State<CategoryList> {
                                             ],
                                           ],
                                         ),
-                                        if (widget.authController.can(AppPermission.viewTypeBalanceList))
+                                        if (widget.authController.can(
+                                          AppPermission.viewTypeBalanceList,
+                                        ))
                                           Builder(
                                             builder: (context) {
                                               final behaviorColor =
                                                   AppStyles.getTypeColor(
                                                     type.behaviour,
                                                     isMyAccount:
-                                                        type.isMyAccount == true,
+                                                        type.isMyAccount ==
+                                                        true,
                                                   );
                                               return Text(
-                                                "TOTAL: ₹${CurrencyFormatter.format(visibleTotal)}",
+                                                "TOTAL: ${CurrencyFormatter.format(visibleTotal)}",
                                                 style: Theme.of(context)
                                                     .textTheme
                                                     .labelLarge
                                                     ?.copyWith(
-                                                      fontWeight: FontWeight.w900,
+                                                      fontWeight:
+                                                          FontWeight.w900,
                                                       color: behaviorColor,
                                                     ),
                                               );
@@ -553,24 +711,26 @@ class _CategoryListState extends State<CategoryList> {
                                 ),
                               ),
                             ),
-                            CategoryListView(
-                              categories: items,
-                              balances: balances,
-                              settingsController: widget.settingsController,
-                              authController: widget.authController,
-                              onRefresh: _refreshData,
-                              isPnlView: _isPnlView,
-                              detailBalanceScope: _isPnlView
-                                  ? CategoryBalanceScope.month(
-                                      widget.settingsController.pnlMonth,
-                                    )
-                                  : CategoryBalanceScope.upToDate(
-                                      widget.settingsController.balanceDate,
-                                    ),
-                              hideZeroBalance: true,
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                            ),
+                             CategoryListView(
+                                categories: items,
+                                balances: balances,
+                                settingsController: widget.settingsController,
+                                authController: widget.authController,
+                                onRefresh: _refreshData,
+                                isPnlView: _isPnlView,
+                                selectedIds: selectedIds.cast<int>().toSet(),
+                                onSelectionChanged: _onSelectionChanged,
+                                detailBalanceScope: _isPnlView
+                                    ? CategoryBalanceScope.month(
+                                        widget.settingsController.pnlMonth,
+                                      )
+                                    : CategoryBalanceScope.upToDate(
+                                        widget.settingsController.balanceDate,
+                                      ),
+                                hideZeroBalance: true,
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                              ),
                           ];
                         }),
                       if (_isPnlView)
@@ -632,7 +792,7 @@ class _CategoryListState extends State<CategoryList> {
                                             ),
                                       ),
                                       Text(
-                                        "₹${CurrencyFormatter.format(net)}",
+                                        CurrencyFormatter.format(net),
                                         style: Theme.of(context)
                                             .textTheme
                                             .headlineMedium
@@ -664,21 +824,20 @@ class _CategoryListState extends State<CategoryList> {
               child: const Icon(Icons.calendar_month),
             )
           : widget.authController.can(AppPermission.createCategory)
-              ? FloatingActionButton(
-                  onPressed: () async {
-                    final result = await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => CategoryForm(
-                          authController: widget.authController,
-                        ),
-                      ),
-                    );
-                    if (result != null) _refreshData();
-                  },
-                  child: const Icon(Icons.add),
-                )
-              : null,
+          ? FloatingActionButton(
+              onPressed: () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        CategoryForm(authController: widget.authController),
+                  ),
+                );
+                if (result != null) _refreshData();
+              },
+              child: const Icon(Icons.add),
+            )
+          : null,
     );
   }
 }

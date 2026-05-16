@@ -19,6 +19,9 @@ class CategoryListView extends StatefulWidget {
   final bool shrinkWrap;
   final ScrollPhysics? physics;
   final CategoryBalanceScope? detailBalanceScope;
+  final Set<int>? selectedIds;
+  final Function(int)? onSelectionChanged;
+  final Function(List<int>)? onDeleteSelected;
 
   const CategoryListView({
     super.key,
@@ -32,6 +35,9 @@ class CategoryListView extends StatefulWidget {
     this.shrinkWrap = false,
     this.physics,
     this.detailBalanceScope,
+    this.selectedIds,
+    this.onSelectionChanged,
+    this.onDeleteSelected,
   });
 
   @override
@@ -86,6 +92,9 @@ class _CategoryListViewState extends State<CategoryListView> {
         final canEdit = widget.authController.can(AppPermission.updateCategory);
         final canToggleActive =
             widget.authController.can(AppPermission.changeCategoryActiveStatus);
+        final canMultiSelect =
+            widget.authController.can(AppPermission.multiSelectCategory);
+        final isSelected = widget.selectedIds?.contains(category.id) ?? false;
 
         return Dismissible(
           key: ValueKey(category.id),
@@ -146,23 +155,32 @@ class _CategoryListViewState extends State<CategoryListView> {
             balance: balance,
             authController: widget.authController,
             isPnlView: widget.isPnlView,
+            isSelected: isSelected,
             onTap: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => CategoryDetail(
-                    category: category,
-                    settingsController: widget.settingsController,
-                    authController: widget.authController,
-                    balanceScope: widget.detailBalanceScope,
+              if (widget.selectedIds != null && widget.selectedIds!.isNotEmpty) {
+                widget.onSelectionChanged?.call(category.id!);
+              } else {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CategoryDetail(
+                      category: category,
+                      settingsController: widget.settingsController,
+                      authController: widget.authController,
+                      balanceScope: widget.detailBalanceScope,
+                    ),
                   ),
-                ),
-              );
-              widget.onRefresh();
+                );
+                widget.onRefresh();
+              }
             },
-            onLongPress: widget.authController.can(AppPermission.deleteCategory)
-                ? () => showDeleteDialog(category)
-                : null,
+            onLongPress: canMultiSelect
+                ? () {
+                    widget.onSelectionChanged?.call(category.id!);
+                  }
+                : canEdit || canToggleActive
+                    ? () => showDeleteDialog(category)
+                    : null,
           ),
         );
       },

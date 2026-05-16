@@ -2,11 +2,9 @@ import 'package:flutter/material.dart';
 import 'type_controller.dart';
 import 'type_model.dart';
 import 'dart:async';
-import 'package:fintracker/core/auth_controller.dart';
-
-String capitalize(String s) {
-  return s.isNotEmpty ? '${s[0].toUpperCase()}${s.substring(1)}' : '';
-}
+import '../../core/auth_controller.dart';
+import '../../screens/widgets/base_form_layout.dart';
+import '../../core/utils.dart';
 
 class TypeForm extends StatefulWidget {
   final TypeModel? type;
@@ -82,35 +80,38 @@ class _TypeFormState extends State<TypeForm> {
     }
   }
 
+  bool _isDirty() {
+    return nameController.text.trim() != (widget.type?.name ?? "") ||
+        selectedBehaviour != (widget.type?.behaviour ?? TypeBehaviour.general) ||
+        isMyAccount != (widget.type?.isMyAccount ?? false) ||
+        isActive != (widget.type?.isActive ?? true);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          isEditing ? "Edit Type" : "Add Type",
-          style: const TextStyle(
-            fontFamily: 'Outfit',
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        elevation: 0,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 120),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ValueListenableBuilder<int>(
-              valueListenable: _uiRefresh,
-              builder: (context, _, _) => TextField(
-                controller: nameController,
-                focusNode: nameFocus,
-                textInputAction: TextInputAction.next,
-                onChanged: (value) {
-                  if (_debounce?.isActive ?? false) _debounce!.cancel();
-                  _debounce = Timer(
-                    const Duration(milliseconds: 400),
-                    () async {
+    return BaseFormLayout(
+      title: isEditing ? "Edit Type" : "Add Type",
+      saveButtonText: isEditing ? "Update Type" : "Create Type",
+      onSave:
+          (selectedBehaviour == null ||
+                  nameController.text.trim().isEmpty ||
+                  nameExists)
+              ? null
+              : saveType,
+      isDirty: _isDirty(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ValueListenableBuilder<int>(
+            valueListenable: _uiRefresh,
+            builder:
+                (context, _, _) => TextField(
+                  controller: nameController,
+                  focusNode: nameFocus,
+                  textInputAction: TextInputAction.next,
+                  onChanged: (value) {
+                    if (_debounce?.isActive ?? false) _debounce!.cancel();
+                    _debounce = Timer(const Duration(milliseconds: 400), () async {
                       String name = capitalize(value.trim());
                       if (name.isEmpty) {
                         if (!mounted) return;
@@ -125,111 +126,86 @@ class _TypeFormState extends State<TypeForm> {
                       if (!mounted) return;
                       nameExists = exists;
                       _uiRefresh.value++;
-                    },
-                  );
-                },
-                decoration: InputDecoration(
-                  labelText: "Type Name",
-                  hintText: "e.g. Real Account, Expense",
-                  errorText: nameExists ? "Type name already exists" : null,
-                  prefixIcon: const Icon(Icons.label_outline),
-                ),
-                style: const TextStyle(fontFamily: 'Outfit'),
-                autofocus: true,
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              "Behaviour",
-              style: TextStyle(
-                fontFamily: 'Outfit',
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<TypeBehaviour>(
-              initialValue: selectedBehaviour,
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.psychology_outlined),
-                border: OutlineInputBorder(),
-              ),
-              items: TypeBehaviour.values.map((behaviour) {
-                return DropdownMenuItem(
-                  value: behaviour,
-                  child: Text(
-                    capitalize(behaviour.name),
-                    style: const TextStyle(fontFamily: 'Outfit'),
+                    });
+                  },
+                  decoration: InputDecoration(
+                    labelText: "Type Name",
+                    hintText: "e.g. Real Account, Expense",
+                    errorText: nameExists ? "Type name already exists" : null,
+                    prefixIcon: const Icon(Icons.label_outline),
                   ),
-                );
-              }).toList(),
-              onChanged: (value) {
-                selectedBehaviour = value;
-                _uiRefresh.value++;
-              },
-            ),
-            const SizedBox(height: 20),
-            SwitchListTile(
-              title: const Text(
-                "My Account",
-                style: TextStyle(fontFamily: 'Outfit'),
-              ),
-              subtitle: Text(
-                "Enable this if this type represents your own accounts (e.g. Bank, Cash)",
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
-              value: isMyAccount,
-              onChanged: (value) {
-                isMyAccount = value;
-                _uiRefresh.value++;
-              },
-            ),
-
-            if (isEditing)
-              SwitchListTile(
-                title: const Text(
-                  "Is Active",
-                  style: TextStyle(fontFamily: 'Outfit'),
+                  style: const TextStyle(fontFamily: 'Outfit'),
+                  autofocus: true,
                 ),
-                value: isActive,
-                onChanged: (value) {
-                  isActive = value;
-                  _uiRefresh.value++;
-                },
-              ),
-          ],
-        ),
-      ),
-      bottomNavigationBar: AnimatedPadding(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-        padding: EdgeInsets.only(
-          left: 24,
-          right: 24,
-          bottom: MediaQuery.of(context).viewInsets.bottom > 0
-              ? MediaQuery.of(context).viewInsets.bottom + 12
-              : 24,
-          top: 8,
-        ),
-        child: SafeArea(
-          top: false,
-          child: ElevatedButton(
-            onPressed:
-                (selectedBehaviour == null ||
-                    nameController.text.trim().isEmpty ||
-                    nameExists)
-                ? null
-                : saveType,
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size.fromHeight(50),
-            ),
-            child: Text(
-              isEditing ? "Update Type" : "Create Type",
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
           ),
-        ),
+          const SizedBox(height: 20),
+          const Text(
+            "Behaviour",
+            style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 10),
+          ValueListenableBuilder<int>(
+            valueListenable: _uiRefresh,
+            builder:
+                (context, _, _) => DropdownButtonFormField<TypeBehaviour>(
+                  initialValue: selectedBehaviour,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.psychology_outlined),
+                    border: OutlineInputBorder(),
+                  ),
+                  items:
+                      TypeBehaviour.values.map((behaviour) {
+                        return DropdownMenuItem(
+                          value: behaviour,
+                          child: Text(
+                            capitalize(behaviour.name),
+                            style: const TextStyle(fontFamily: 'Outfit'),
+                          ),
+                        );
+                      }).toList(),
+                  onChanged: (value) {
+                    selectedBehaviour = value;
+                    _uiRefresh.value++;
+                  },
+                ),
+          ),
+          const SizedBox(height: 20),
+          ValueListenableBuilder<int>(
+            valueListenable: _uiRefresh,
+            builder:
+                (context, _, _) => SwitchListTile(
+                  title: const Text(
+                    "My Account",
+                    style: TextStyle(fontFamily: 'Outfit'),
+                  ),
+                  subtitle: Text(
+                    "Enable this if this type represents your own accounts (e.g. Bank, Cash)",
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                  value: isMyAccount,
+                  onChanged: (value) {
+                    isMyAccount = value;
+                    _uiRefresh.value++;
+                  },
+                ),
+          ),
+          if (isEditing)
+            ValueListenableBuilder<int>(
+              valueListenable: _uiRefresh,
+              builder:
+                  (context, _, _) => SwitchListTile(
+                    title: const Text(
+                      "Is Active",
+                      style: TextStyle(fontFamily: 'Outfit'),
+                    ),
+                    value: isActive,
+                    onChanged: (value) {
+                      isActive = value;
+                      _uiRefresh.value++;
+                    },
+                  ),
+            ),
+        ],
       ),
     );
   }

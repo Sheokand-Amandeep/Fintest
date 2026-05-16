@@ -11,6 +11,7 @@ class CategoryCard extends StatelessWidget {
   final bool isPnlView;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
+  final bool isSelected;
 
   const CategoryCard({
     super.key,
@@ -20,6 +21,7 @@ class CategoryCard extends StatelessWidget {
     required this.isPnlView,
     required this.onTap,
     this.onLongPress,
+    this.isSelected = false,
   });
 
   @override
@@ -56,10 +58,15 @@ class CategoryCard extends StatelessWidget {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
                 side: BorderSide(
-                  color: Colors.grey.withValues(alpha: 0.05),
-                  width: 1,
+                  color: isSelected
+                      ? Theme.of(context).primaryColor
+                      : Colors.grey.withValues(alpha: 0.05),
+                  width: isSelected ? 2 : 1,
                 ),
               ),
+              color: isSelected
+                  ? Theme.of(context).primaryColor.withValues(alpha: 0.05)
+                  : null,
               child: InkWell(
                 onTap: onTap,
                 onLongPress: onLongPress,
@@ -68,6 +75,15 @@ class CategoryCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   child: Row(
                     children: [
+                      if (isSelected)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Icon(
+                            Icons.check_circle,
+                            color: Theme.of(context).primaryColor,
+                            size: 20,
+                          ),
+                        ),
                       Expanded(
                         child: Text(
                           category.name ?? "",
@@ -89,7 +105,7 @@ class CategoryCard extends StatelessWidget {
                               : authController
                                   .can(AppPermission.viewCategoryBalanceView))
                             Text(
-                              "₹${CurrencyFormatter.format(balance)}",
+                              CurrencyFormatter.format(balance),
                               style: Theme.of(context)
                                   .textTheme
                                   .titleSmall
