@@ -2,7 +2,7 @@ name: fintracker
 description: "FIntracker — Personal finance tracker for managing categories, types, and transactions."
 publish_to: 'none' 
 
-version: 1.0.0+1
+version: 1.0.0+2002
 
 environment:
   sdk: ^3.11.0

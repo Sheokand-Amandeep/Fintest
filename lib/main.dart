@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'screens/home_screen.dart';
-import 'core/theme_controller.dart';
-import 'core/app_theme.dart';
-import 'core/settings_controller.dart';
-import 'core/auth_controller.dart';
+import 'package:fintracker/section_transactions/home_screen.dart';
+import 'package:fintracker/shared/theme/theme_controller.dart';
+import 'package:fintracker/shared/theme/app_theme.dart';
+import 'package:fintracker/shared/settings/settings_controller.dart';
+import 'package:fintracker/section_auth/auth_controller.dart';
 
 /// The entry point of the Fintracker application.
 /// 
@@ -160,3 +160,4 @@ class _LockScreenState extends State<_LockScreen> {
     );
   }
 }
+

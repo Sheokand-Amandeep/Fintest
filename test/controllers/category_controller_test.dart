@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:fintracker/core/database_service.dart';
-import 'package:fintracker/tables/category/category_controller.dart';
+import 'package:fintracker/shared/services/database_service.dart';
+import 'package:fintracker/section_settings/category/category_controller.dart';
 
 void main() {
   sqfliteFfiInit();
@@ -67,3 +67,4 @@ void main() {
     expect(categories, isEmpty);
   });
 }
+
