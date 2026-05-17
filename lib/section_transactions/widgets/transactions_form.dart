@@ -88,6 +88,16 @@ class _TransactionFormState extends State<TransactionForm> {
 
   bool get isEditing => widget.transaction != null;
 
+  CategoryModel? _findCategory(int id) {
+    for (final c in fromCategories) {
+      if (c.id == id) return c;
+    }
+    for (final c in toCategories) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
   bool get isFormValid {
     final amountText = amountController.text.replaceAll(',', '');
     final amount = double.tryParse(amountText) ?? 0.0;
@@ -99,13 +109,7 @@ class _TransactionFormState extends State<TransactionForm> {
         selectedFromCategoryId != selectedToCategoryId;
 
     if (isValid) {
-      CategoryModel? fromCat;
-      try {
-        fromCat = fromCategories.firstWhere(
-          (c) => c.id == selectedFromCategoryId,
-        );
-      } catch (_) {}
-
+      final fromCat = _findCategory(selectedFromCategoryId!);
       if (fromCat?.type?.isMyAccount == true && _currentFromBalance != null) {
         if (amount > _currentFromBalance! + 0.005) {
           isValid = false;
@@ -137,128 +141,72 @@ class _TransactionFormState extends State<TransactionForm> {
     _uiRefresh.value++;
   }
 
-  Future<void> _updateBalances() async {
-    // 1. Fetch From Balance
-    if (selectedFromCategoryId == null) {
-      if (mounted) {
-        _currentFromBalance = null;
-        _uiRefresh.value++;
+  Future<double?> _calculateBalance(int? categoryId, bool isFrom) async {
+    if (categoryId == null) return null;
+    try {
+      final cat =
+          _findCategory(categoryId) ??
+          await categoryController.getCategoryById(categoryId);
+
+      double bal;
+      final bhv = cat?.type?.behaviour;
+      if (bhv == TypeBehaviour.creditor || bhv == TypeBehaviour.debtor) {
+        bal = await categoryController.getBalanceByMonthUpToDate(
+          categoryId,
+          selectedDate,
+        );
+      } else {
+        bal = await categoryController.getBalanceByDate(
+          categoryId,
+          selectedDate,
+        );
       }
-    } else {
-      try {
-        // Determine behaviour for selected category: prefer loaded list, fallback to DB
-        CategoryModel? fromCat;
-        try {
-          fromCat = fromCategories.firstWhere(
-            (c) => c.id == selectedFromCategoryId,
-          );
-        } catch (_) {
-          fromCat = await categoryController.getCategoryById(
-            selectedFromCategoryId!,
-          );
-        }
 
-        double bal;
-        final bhv = fromCat?.type?.behaviour;
-        if (bhv == TypeBehaviour.creditor || bhv == TypeBehaviour.debtor) {
-          // For creditor/debtor types show monthly balance up to selected date
-          bal = await categoryController.getBalanceByMonthUpToDate(
-            selectedFromCategoryId!,
-            selectedDate,
-          );
-        } else {
-          bal = await categoryController.getBalanceByDate(
-            selectedFromCategoryId!,
-            selectedDate,
-          );
-        }
+      if (isEditing) {
+        final t = widget.transaction!;
+        final sameMonth =
+            t.date!.year == selectedDate.year &&
+            t.date!.month == selectedDate.month;
 
-        if (isEditing) {
-          final t = widget.transaction!;
-          // Only adjust when the original transaction falls within the same month
-          // and on-or-before the selected date for month-up-to-date balances
-          final sameMonth =
-              t.date!.year == selectedDate.year &&
-              t.date!.month == selectedDate.month;
-          if (t.fromCategoryId == selectedFromCategoryId &&
-              (bhv == TypeBehaviour.creditor || bhv == TypeBehaviour.debtor
-                  ? sameMonth &&
-                        (t.date!.isBefore(selectedDate) ||
-                            DateUtils.isSameDay(t.date!, selectedDate))
-                  : (t.date!.isBefore(selectedDate) ||
-                        DateUtils.isSameDay(t.date!, selectedDate)))) {
-            bal += t.amount!;
+        final matchesCategory = isFrom
+            ? t.fromCategoryId == categoryId
+            : t.toCategoryId == categoryId;
+
+        if (matchesCategory) {
+          final isSpecialBhv =
+              bhv == TypeBehaviour.creditor || bhv == TypeBehaviour.debtor;
+          final matchesDate = isSpecialBhv
+              ? sameMonth &&
+                    (t.date!.isBefore(selectedDate) ||
+                        DateUtils.isSameDay(t.date!, selectedDate))
+              : (t.date!.isBefore(selectedDate) ||
+                    DateUtils.isSameDay(t.date!, selectedDate));
+
+          if (matchesDate) {
+            if (isFrom) {
+              bal += t.amount!;
+            } else {
+              bal -= t.amount!;
+            }
           }
         }
-        if (mounted) {
-          _currentFromBalance = bal;
-          _uiRefresh.value++;
-        }
-      } catch (_) {
-        if (mounted) {
-          _currentFromBalance = null;
-          _uiRefresh.value++;
-        }
       }
+      return bal;
+    } catch (_) {
+      return null;
     }
+  }
 
-    // 2. Fetch To Balance
-    if (selectedToCategoryId == null) {
-      if (mounted) {
-        _currentToBalance = null;
-        _uiRefresh.value++;
-      }
-    } else {
-      try {
-        // Determine behaviour for selected To category
-        CategoryModel? toCat;
-        try {
-          toCat = toCategories.firstWhere((c) => c.id == selectedToCategoryId);
-        } catch (_) {
-          toCat = await categoryController.getCategoryById(
-            selectedToCategoryId!,
-          );
-        }
+  Future<void> _updateBalances() async {
+    final results = await Future.wait([
+      _calculateBalance(selectedFromCategoryId, true),
+      _calculateBalance(selectedToCategoryId, false),
+    ]);
 
-        double bal;
-        final toBhv = toCat?.type?.behaviour;
-        if (toBhv == TypeBehaviour.creditor || toBhv == TypeBehaviour.debtor) {
-          bal = await categoryController.getBalanceByMonthUpToDate(
-            selectedToCategoryId!,
-            selectedDate,
-          );
-        } else {
-          bal = await categoryController.getBalanceByDate(
-            selectedToCategoryId!,
-            selectedDate,
-          );
-        }
-
-        if (isEditing) {
-          final t = widget.transaction!;
-          final sameMonth =
-              t.date!.year == selectedDate.year &&
-              t.date!.month == selectedDate.month;
-          if (t.toCategoryId == selectedToCategoryId &&
-              (toBhv == TypeBehaviour.creditor || toBhv == TypeBehaviour.debtor
-                  ? sameMonth &&
-                        (t.date!.isBefore(selectedDate) ||
-                            DateUtils.isSameDay(t.date!, selectedDate))
-                  : (t.date!.isBefore(selectedDate) ||
-                        DateUtils.isSameDay(t.date!, selectedDate)))) {
-            bal -= t.amount!;
-          }
-        }
-        if (mounted) {
-          _currentToBalance = bal;
-          _uiRefresh.value++;
-        }
-      } catch (_) {
-        if (mounted) {
-          _currentToBalance = null;
-          _uiRefresh.value++;
-        }
-      }
+    if (mounted) {
+      _currentFromBalance = results[0];
+      _currentToBalance = results[1];
+      _uiRefresh.value++;
     }
   }
 
@@ -291,17 +239,19 @@ class _TransactionFormState extends State<TransactionForm> {
   }
 
   Future<void> loadCategories() async {
-    final fromList = await categoryController.getCategories(
-      getActiveOnly: true,
-      behaviours: [TypeBehaviour.general, TypeBehaviour.creditor],
-    );
-    final toList = await categoryController.getCategories(
-      getActiveOnly: true,
-      behaviours: [TypeBehaviour.general, TypeBehaviour.debtor],
-    );
+    final results = await Future.wait([
+      categoryController.getCategories(
+        getActiveOnly: true,
+        behaviours: [TypeBehaviour.general, TypeBehaviour.creditor],
+      ),
+      categoryController.getCategories(
+        getActiveOnly: true,
+        behaviours: [TypeBehaviour.general, TypeBehaviour.debtor],
+      ),
+    ]);
 
-    fromCategories = fromList;
-    toCategories = toList;
+    fromCategories = results[0];
+    toCategories = results[1];
     _uiRefresh.value++;
   }
 
@@ -310,8 +260,8 @@ class _TransactionFormState extends State<TransactionForm> {
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: selectedDate,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2050),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
@@ -328,7 +278,6 @@ class _TransactionFormState extends State<TransactionForm> {
     );
     if (picked != null && picked != selectedDate) {
       selectedDate = picked;
-      _uiRefresh.value++;
       _updateBalances();
       _jumpToNextEmptyField();
     }
@@ -362,9 +311,8 @@ class _TransactionFormState extends State<TransactionForm> {
 
     if (!isTo && amount > 0.005) {
       if (!mounted) return;
-      // Show a temporary loading indicator if needed, but for now we'll just await
-      List<CategoryModel> filtered = [];
-      for (var cat in available) {
+
+      final checkFutures = available.map((cat) async {
         if (cat.type?.isMyAccount == true) {
           double bal = await categoryController.getBalanceByDate(
             cat.id!,
@@ -379,14 +327,13 @@ class _TransactionFormState extends State<TransactionForm> {
                   ))) {
             bal += widget.transaction!.amount!;
           }
-          if (bal >= amount - 0.005) {
-            filtered.add(cat);
-          }
+          return bal >= amount - 0.005 ? cat : null;
         } else {
-          filtered.add(cat);
+          return cat;
         }
-      }
-      available = filtered;
+      });
+      final checkedResults = await Future.wait(checkFutures);
+      available = checkedResults.whereType<CategoryModel>().toList();
     }
 
     // Reorder: Suggestions first, then others alphabetically
@@ -447,21 +394,19 @@ class _TransactionFormState extends State<TransactionForm> {
         } else {
           selectedFromCategoryId = cat.id;
         }
-        _uiRefresh.value++;
         _updateBalances();
         _jumpToNextEmptyField();
       },
-      addNewLabel: widget.authController.can(AppPermission.createCategory)
+      addNewLabel: widget.authController.can(AppPermission.dbCategoryInsert)
           ? "Add New Category"
           : null,
-      onAddNew: widget.authController.can(AppPermission.createCategory)
+      onAddNew: widget.authController.can(AppPermission.dbCategoryInsert)
           ? () async {
               final result = await Navigator.push<dynamic>(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => CategoryForm(
-                    authController: widget.authController,
-                  ),
+                  builder: (context) =>
+                      CategoryForm(authController: widget.authController),
                 ),
               );
 
@@ -473,8 +418,8 @@ class _TransactionFormState extends State<TransactionForm> {
                   } else {
                     selectedFromCategoryId = result.id;
                   }
-                  _uiRefresh.value++;
                 }
+                await _updateBalances();
                 if (!mounted) return;
                 _jumpToNextEmptyField();
               }
@@ -534,49 +479,43 @@ class _TransactionFormState extends State<TransactionForm> {
   Future<void> saveTransaction() async {
     final colorScheme = Theme.of(context).colorScheme;
     final amountText = amountController.text.replaceAll(',', '');
-    final error = transactionController.validateTransaction(
-      amountStr: amountText,
-      fromCategoryId: selectedFromCategoryId,
-      toCategoryId: selectedToCategoryId,
-    );
-
-    if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error),
-          backgroundColor: colorScheme.error,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
 
     try {
-      TransactionModel transaction = TransactionModel(
-        id: isEditing ? widget.transaction!.id : null,
-        date: selectedDate,
-        amount: double.parse(amountText).abs(),
-        description: descriptionController.text.trim(),
+      await transactionController.prepareAndSave(
+        isEditing: isEditing,
+        oldTransaction: widget.transaction,
+        amountStr: amountText,
+        description: descriptionController.text,
         fromCategoryId: selectedFromCategoryId,
         toCategoryId: selectedToCategoryId,
+        date: selectedDate,
         isActive: isActive,
-        createdAt: isEditing ? widget.transaction!.createdAt : DateTime.now(),
-        updatedAt: isEditing ? DateTime.now() : null,
-      );
-
-      await transactionController.saveTransaction(
-        isEditing: isEditing,
-        transaction: transaction,
       );
 
       if (!mounted) return;
       Navigator.pop(context, true);
+    } on FormatException catch (e) {
+      // Validation failure — show the controller's message
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          backgroundColor: colorScheme.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Error saving transaction")));
+      // Unexpected DB or system error
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: colorScheme.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
+
 
   @override
   Widget build(BuildContext context) {
@@ -588,7 +527,7 @@ class _TransactionFormState extends State<TransactionForm> {
         return Container(
           decoration: BoxDecoration(
             color: colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
           child: SingleChildScrollView(
@@ -715,7 +654,7 @@ class _TransactionFormState extends State<TransactionForm> {
         color: colorScheme.primaryContainer.withValues(
           alpha: isDark ? 0.15 : 0.4,
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: colorScheme.primary.withValues(alpha: 0.1)),
       ),
       child: Row(
@@ -731,18 +670,12 @@ class _TransactionFormState extends State<TransactionForm> {
           ),
           GestureDetector(
             onTap: () {
-              CategoryModel? fromCat;
-              CategoryModel? toCat;
-              try {
-                fromCat = fromCategories.firstWhere(
-                  (c) => c.id == selectedFromCategoryId,
-                );
-              } catch (_) {}
-              try {
-                toCat = toCategories.firstWhere(
-                  (c) => c.id == selectedToCategoryId,
-                );
-              } catch (_) {}
+              final fromCat = selectedFromCategoryId != null
+                  ? _findCategory(selectedFromCategoryId!)
+                  : null;
+              final toCat = selectedToCategoryId != null
+                  ? _findCategory(selectedToCategoryId!)
+                  : null;
 
               bool fromIsGeneral =
                   fromCat != null &&
@@ -757,7 +690,6 @@ class _TransactionFormState extends State<TransactionForm> {
                 final temp = selectedFromCategoryId;
                 selectedFromCategoryId = selectedToCategoryId;
                 selectedToCategoryId = temp;
-                _uiRefresh.value++;
                 _updateBalances();
               } else {
                 _swapFields();
@@ -922,10 +854,7 @@ class _TransactionFormState extends State<TransactionForm> {
   }) {
     final colorScheme = Theme.of(context).colorScheme;
     final selectedId = isTo ? selectedToCategoryId : selectedFromCategoryId;
-    final categories = isTo ? toCategories : fromCategories;
-    final cat = categories.any((c) => c.id == selectedId)
-        ? categories.firstWhere((c) => c.id == selectedId)
-        : null;
+    final cat = selectedId != null ? _findCategory(selectedId) : null;
 
     final amountText = amountController.text.replaceAll(',', '');
     final amount = double.tryParse(amountText) ?? 0.0;
@@ -941,7 +870,7 @@ class _TransactionFormState extends State<TransactionForm> {
       onTap: () => _showCategorySelector(isTo: isTo),
       child: Column(
         children: [
-          Text(
+          if(cat?.name != null) Text(
             isTo ? "To" : "From",
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: colorScheme.primary,
@@ -962,7 +891,9 @@ class _TransactionFormState extends State<TransactionForm> {
             ),
           ),
           if (cat != null &&
-              widget.authController.can(AppPermission.viewCategoryBalanceDetail)) ...[
+              widget.authController.can(
+                AppPermission.getCategoryBalanceById,
+              )) ...[
             const SizedBox(height: 4),
             Text(
               CurrencyFormatter.format(currentBalance ?? 0.0),
@@ -1009,4 +940,3 @@ class _TransactionFormState extends State<TransactionForm> {
     super.dispose();
   }
 }
-

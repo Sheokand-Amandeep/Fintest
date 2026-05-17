@@ -21,8 +21,8 @@ class TypeForm extends StatefulWidget {
 }
 
 class _TypeFormState extends State<TypeForm> {
-  late TextEditingController nameController;
-  final TypeController controller = TypeController();
+  late final TextEditingController nameController;
+  late final TypeController controller;
 
   TypeBehaviour? selectedBehaviour;
   bool isActive = true;
@@ -38,6 +38,7 @@ class _TypeFormState extends State<TypeForm> {
   @override
   void initState() {
     super.initState();
+    controller = TypeController(widget.authController);
     nameController = TextEditingController(text: widget.type?.name ?? "");
     selectedBehaviour = widget.type?.behaviour ?? TypeBehaviour.general;
     isMyAccount = widget.type?.isMyAccount ?? false;
@@ -76,7 +77,7 @@ class _TypeFormState extends State<TypeForm> {
     } catch (e) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text("Error saving type")));
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -199,10 +200,12 @@ class _TypeFormState extends State<TypeForm> {
                       style: TextStyle(fontFamily: 'Outfit'),
                     ),
                     value: isActive,
-                    onChanged: (value) {
-                      isActive = value;
-                      _uiRefresh.value++;
-                    },
+                    onChanged: widget.authController.can(AppPermission.dbTypeToggleActive)
+                        ? (value) {
+                            isActive = value;
+                            _uiRefresh.value++;
+                          }
+                        : null,
                   ),
             ),
         ],

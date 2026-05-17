@@ -75,7 +75,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return;
       }
 
-      if (!widget.authController.can(AppPermission.addTransaction)) {
+      if (!widget.authController.can(AppPermission.dbTransactionSave)) {
         _isOpeningShortcutTransaction = false;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text("You don't have permission to add transactions")),

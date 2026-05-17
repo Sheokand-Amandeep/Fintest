@@ -89,11 +89,11 @@ class _CategoryListViewState extends State<CategoryListView> {
           return const SizedBox.shrink();
         }
 
-        final canEdit = widget.authController.can(AppPermission.updateCategory);
+        final canEdit = widget.authController.can(AppPermission.dbCategoryUpdate);
         final canToggleActive =
-            widget.authController.can(AppPermission.changeCategoryActiveStatus);
+            widget.authController.can(AppPermission.dbCategoryToggleActive);
         final canMultiSelect =
-            widget.authController.can(AppPermission.multiSelectCategory);
+            widget.authController.can(AppPermission.dbCategoryToggleActive);
         final isSelected = widget.selectedIds?.contains(category.id) ?? false;
 
         return Dismissible(

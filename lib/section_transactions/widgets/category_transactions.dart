@@ -59,7 +59,7 @@ class _CategoryTransactionsState extends State<CategoryTransactions> with MultiS
           ? AppBar(
               title: Text("${selectedIds.length} selected"),
               actions: [
-                if (widget.authController.can(AppPermission.toggleTransactionActive)) ...[
+                if (widget.authController.can(AppPermission.dbTransactionToggleActive)) ...[
                   IconButton(
                     icon: const Icon(Icons.visibility_off_outlined),
                     tooltip: "Hide",
@@ -71,7 +71,7 @@ class _CategoryTransactionsState extends State<CategoryTransactions> with MultiS
                     onPressed: () => _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), true),
                   ),
                 ],
-                if (widget.authController.can(AppPermission.deleteTransaction))
+                if (widget.authController.can(AppPermission.dbTransactionDelete))
                   IconButton(
                     icon: const Icon(Icons.delete),
                     onPressed: () => _showBulkDeleteDialog(
@@ -190,4 +190,3 @@ class _CategoryTransactionsState extends State<CategoryTransactions> with MultiS
     );
   }
 }
-

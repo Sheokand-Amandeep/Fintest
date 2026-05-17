@@ -76,7 +76,7 @@ class _TypeDetailState extends State<TypeDetail> with MultiSelectMixin<CategoryM
             onPressed: () async {
               int deleted = 0;
               int failed = 0;
-              final hasCascade = widget.authController.can(AppPermission.deleteCategoryWithTransactions);
+              final hasCascade = widget.authController.can(AppPermission.dbCategoryDeleteWithTransactions);
               for (var id in ids) {
                 final canDelete = await categoryController.canDeleteCategory(id);
                 if (canDelete) {
@@ -207,7 +207,7 @@ class _TypeDetailState extends State<TypeDetail> with MultiSelectMixin<CategoryM
                     label: "Behaviour",
                     value: widget.type.behaviour?.name.toUpperCase() ?? "N/A",
                   ),
-                  if (widget.authController.can(AppPermission.viewTypeBalanceDetail))
+                  if (widget.authController.can(AppPermission.getTypeBalance))
                     QuickStatData(
                       icon: Icons.account_balance_rounded,
                       label: "Balance of Type",
@@ -217,7 +217,7 @@ class _TypeDetailState extends State<TypeDetail> with MultiSelectMixin<CategoryM
                 listTitle: "Associated Categories",
                 listHeader: isSelectionActive ? _buildSelectionBar() : null,
                 actionButtons: [
-                  if (widget.authController.can(AppPermission.bulkActivateCategories))
+                  if (widget.authController.can(AppPermission.dbCategoryActivateAllForType))
                     _buildActionButton(
                       context,
                       icon: Icons.playlist_add_check_rounded,
@@ -259,7 +259,7 @@ class _TypeDetailState extends State<TypeDetail> with MultiSelectMixin<CategoryM
                         }
                       },
                     ),
-                  if (widget.authController.can(AppPermission.createCategory)) ...[
+                  if (widget.authController.can(AppPermission.dbCategoryInsert)) ...[
                     const SizedBox(width: 8),
                     _buildActionButton(
                       context,
@@ -371,7 +371,7 @@ class _TypeDetailState extends State<TypeDetail> with MultiSelectMixin<CategoryM
             ),
           ),
           const Spacer(),
-          if (widget.authController.can(AppPermission.toggleCategoryActive)) ...[
+          if (widget.authController.can(AppPermission.dbCategoryToggleActive)) ...[
              IconButton(
               icon: const Icon(Icons.visibility_off_outlined),
               tooltip: "Hide",
@@ -385,7 +385,7 @@ class _TypeDetailState extends State<TypeDetail> with MultiSelectMixin<CategoryM
               visualDensity: VisualDensity.compact,
             ),
           ],
-          if (widget.authController.can(AppPermission.deleteCategory))
+          if (widget.authController.can(AppPermission.dbCategoryDelete))
             IconButton(
               icon: const Icon(Icons.delete_outline_rounded),
               tooltip: "Delete",

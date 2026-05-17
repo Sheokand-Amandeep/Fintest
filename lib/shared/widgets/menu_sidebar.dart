@@ -63,7 +63,7 @@ class MenuSidebar extends StatelessWidget {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        "FIntracker",
+                        "Fintracker",
                         style: TextStyle(
                           fontFamily: 'Outfit',
                           fontSize: 22,
@@ -105,7 +105,7 @@ class MenuSidebar extends StatelessWidget {
                     padding: EdgeInsets.symmetric(horizontal: 16),
                     child: Divider(height: 16),
                   ),
-                  if (authController.can(AppPermission.changeTheme)) ...[
+                  if (authController.can(AppPermission.getChangeTheme)) ...[
                     _buildHeader("Personalization"),
                     _buildMenuItem(
                       context,
@@ -119,10 +119,10 @@ class MenuSidebar extends StatelessWidget {
                       child: Divider(height: 16),
                     ),
                   ],
-                  if (authController.can(AppPermission.showInactiveRecords) ||
-                      authController.can(AppPermission.viewAppNotes))
+                  if (authController.can(AppPermission.getShowInactiveRecords) ||
+                      authController.can(AppPermission.pageAppNotes))
                     _buildHeader("Preferences"),
-                  if (authController.can(AppPermission.showInactiveRecords))
+                  if (authController.can(AppPermission.getShowInactiveRecords))
                     _buildSwitchItem(
                       icon: Icons.visibility_off_outlined,
                       title: "Hidden Items",
@@ -131,7 +131,7 @@ class MenuSidebar extends StatelessWidget {
                       onChanged: (val) =>
                           settingsController.setShowHiddenItems(val),
                     ),
-                  if (authController.can(AppPermission.viewAppNotes))
+                  if (authController.can(AppPermission.pageAppNotes))
                     _buildMenuItem(
                       context,
                       icon: Icons.note_alt_outlined,
@@ -146,12 +146,12 @@ class MenuSidebar extends StatelessWidget {
                         );
                       },
                     ),
-                  if (authController.can(AppPermission.createType) ||
-                      authController.can(AppPermission.exportToExcel) ||
-                      authController.can(AppPermission.importFromExcel))
+                  if (authController.can(AppPermission.dbTypeInsert) ||
+                      authController.can(AppPermission.getExportToExcel) ||
+                      authController.can(AppPermission.getImportFromExcel))
                     _buildHeader("Data Management"),
-                  if (authController.can(AppPermission.createType) ||
-                      authController.can(AppPermission.viewTypeBalanceList))
+                  if (authController.can(AppPermission.dbTypeInsert) ||
+                      authController.can(AppPermission.getTypeList))
                     _buildMenuItem(
                       context,
                       icon: Icons.style_outlined,
@@ -170,7 +170,7 @@ class MenuSidebar extends StatelessWidget {
                       },
                     ),
 
-                  if (authController.can(AppPermission.exportToExcel))
+                  if (authController.can(AppPermission.getExportToExcel))
                     _buildMenuItem(
                       context,
                       icon: Icons.upload_file_outlined,
@@ -191,7 +191,7 @@ class MenuSidebar extends StatelessWidget {
                         }
                       },
                     ),
-                  if (authController.can(AppPermission.importFromExcel))
+                  if (authController.can(AppPermission.getImportFromExcel))
                     _buildMenuItem(
                       context,
                       icon: Icons.download_outlined,
@@ -223,7 +223,7 @@ class MenuSidebar extends StatelessWidget {
                   const Divider(),
                   const SizedBox(height: 16),
                   Text(
-                    "FIntracker App",
+                    "Fintracker App",
                     style: TextStyle(
                       fontFamily: 'Outfit',
                       fontSize: 14,

@@ -29,7 +29,7 @@ class _CategoryFormState extends State<CategoryForm> {
   late TextEditingController nameController;
   late TextEditingController descriptionController;
   final CategoryController controller = CategoryController();
-  final TypeController typeController = TypeController();
+  late final TypeController typeController;
 
   List<TypeModel> availableTypes = [];
   TypeModel? selectedType;
@@ -53,6 +53,7 @@ class _CategoryFormState extends State<CategoryForm> {
   @override
   void initState() {
     super.initState();
+    typeController = TypeController(widget.authController);
 
     initialName = widget.category?.name ?? "";
     initialTypeId = widget.category?.typeId ?? widget.initialType?.id;
@@ -67,13 +68,17 @@ class _CategoryFormState extends State<CategoryForm> {
   }
 
   Future<void> _loadTypes() async {
-    final types = await typeController.getTypes();
-    availableTypes = types;
-    if (isEditing && selectedType == null && initialTypeId != null) {
-      selectedType = types.firstWhere(
-        (t) => t.id == initialTypeId,
-        orElse: () => types.first,
-      );
+    try {
+      final types = await typeController.getTypes();
+      availableTypes = types;
+      if (isEditing && selectedType == null && initialTypeId != null) {
+        selectedType = types.firstWhere(
+          (t) => t.id == initialTypeId,
+          orElse: () => types.first,
+        );
+      }
+    } catch (e) {
+      debugPrint("Error loading types: $e");
     }
     _uiRefresh.value++;
   }
@@ -197,10 +202,10 @@ class _CategoryFormState extends State<CategoryForm> {
           _jumpToNextEmptyField();
         });
       },
-      addNewLabel: widget.authController.can(AppPermission.createType)
+      addNewLabel: widget.authController.can(AppPermission.dbTypeInsert)
           ? "Add New Type"
           : null,
-      onAddNew: widget.authController.can(AppPermission.createType)
+      onAddNew: widget.authController.can(AppPermission.dbTypeInsert)
           ? () async {
               final result = await Navigator.push<dynamic>(
                 context,

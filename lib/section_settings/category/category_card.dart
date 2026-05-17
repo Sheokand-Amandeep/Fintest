@@ -101,9 +101,9 @@ class CategoryCard extends StatelessWidget {
                         children: [
                           if (isPnlView
                               ? authController
-                                  .can(AppPermission.viewCategoryBalancePnl)
+                                  .can(AppPermission.getCategoryBalanceByBehaviour)
                               : authController
-                                  .can(AppPermission.viewCategoryBalanceView))
+                                  .can(AppPermission.getCategoryBalances))
                             Text(
                               CurrencyFormatter.format(balance),
                               style: Theme.of(context)

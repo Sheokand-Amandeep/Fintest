@@ -63,7 +63,7 @@ class _TypeHeaderDelegate extends SliverPersistentHeaderDelegate {
 
 class _CategoryListState extends State<CategoryList> with MultiSelectMixin<CategoryModel> {
   CategoryController controller = CategoryController();
-  final TypeController typeController = TypeController();
+  late final TypeController typeController;
   final GlobalKey _fabKey = GlobalKey();
   final ScrollController _scrollController = ScrollController();
   late final ValueNotifier<
@@ -88,10 +88,18 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
             ),
             TextButton(
               onPressed: () async {
-                await typeController.deleteType(type.id!);
-                if (!context.mounted) return;
-                Navigator.pop(context);
-                _refreshData();
+                try {
+                  await typeController.deleteType(type.id!);
+                  if (!context.mounted) return;
+                  Navigator.pop(context);
+                  _refreshData();
+                } catch (e) {
+                  if (!context.mounted) return;
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(e.toString())),
+                  );
+                }
               },
               child: const Text("Delete"),
             ),
@@ -102,9 +110,16 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
   }
 
   Future<void> _toggleTypeActive(TypeModel type) async {
-    type.isActive = !(type.isActive ?? true);
-    await typeController.updateType(type);
-    _refreshData();
+    try {
+      type.isActive = !(type.isActive ?? true);
+      await typeController.updateType(type);
+      _refreshData();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+    }
   }
 
   bool get _isPnlView =>
@@ -114,6 +129,7 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
   @override
   void initState() {
     super.initState();
+    typeController = TypeController(widget.authController);
     initMultiSelect();
     _dataFutureNotifier = ValueNotifier(_fetchAndFilterData());
     _netFutureNotifier = ValueNotifier(_isPnlView ? _fetchNet() : null);
@@ -129,7 +145,7 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
     
     // Update delete button visibility
     bool anyDeletable = false;
-    final hasCascade = widget.authController.can(AppPermission.deleteCategoryWithTransactions);
+    final hasCascade = widget.authController.can(AppPermission.dbCategoryDeleteWithTransactions);
     
     for (var sid in selectedIds) {
       final canDelete = await controller.canDeleteCategory(sid);
@@ -162,7 +178,7 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
               int deleted = 0;
               int failed = 0;
               final hasCascade = widget.authController
-                  .can(AppPermission.deleteCategoryWithTransactions);
+                  .can(AppPermission.dbCategoryDeleteWithTransactions);
 
               for (var id in ids) {
                 final canDelete = await controller.canDeleteCategory(id);
@@ -381,7 +397,7 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
           ? AppBar(
               title: Text("${selectedIds.length} selected"),
               actions: [
-                if (widget.authController.can(AppPermission.toggleCategoryActive)) ...[
+                if (widget.authController.can(AppPermission.dbCategoryToggleActive)) ...[
                   IconButton(
                     icon: const Icon(Icons.visibility_off_outlined),
                     tooltip: "Hide",
@@ -393,7 +409,7 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
                     onPressed: () => _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), true),
                   ),
                 ],
-                if (widget.authController.can(AppPermission.deleteCategory) && _canDeleteSelection)
+                if (widget.authController.can(AppPermission.dbCategoryDelete) && _canDeleteSelection)
                   IconButton(
                     icon: const Icon(Icons.delete),
                     onPressed: () => _showBulkDeleteDialog(
@@ -508,10 +524,10 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
                           );
 
                           final canEditType = widget.authController.can(
-                            AppPermission.updateType,
+                            AppPermission.dbTypeUpdate,
                           );
                           final canToggleType = widget.authController.can(
-                            AppPermission.changeTypeActiveStatus,
+                            AppPermission.dbTypeToggleActive,
                           );
 
                           return [
@@ -584,7 +600,7 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
                                 child: InkWell(
                                   onTap: () async {
                                     if (!widget.authController.can(
-                                      AppPermission.viewTypeBalanceDetail,
+                                      AppPermission.pageTypeDetail,
                                     )) {
                                       return;
                                     }
@@ -603,7 +619,7 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
                                   },
                                   onLongPress:
                                       widget.authController.can(
-                                        AppPermission.deleteType,
+                                        AppPermission.dbTypeDelete,
                                       )
                                       ? () => _showTypeDeleteDialog(type)
                                       : null,
@@ -681,7 +697,7 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
                                           ],
                                         ),
                                         if (widget.authController.can(
-                                          AppPermission.viewTypeBalanceList,
+                                          AppPermission.getTypeList,
                                         ))
                                           Builder(
                                             builder: (context) {
@@ -823,7 +839,7 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
               onPressed: () => _selectMonthPopup(),
               child: const Icon(Icons.calendar_month),
             )
-          : widget.authController.can(AppPermission.createCategory)
+          : widget.authController.can(AppPermission.dbCategoryInsert)
           ? FloatingActionButton(
               onPressed: () async {
                 final result = await Navigator.push(

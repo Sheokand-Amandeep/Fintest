@@ -1,44 +1,43 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:fintracker/shared/services/database_service.dart';
 import 'package:fintracker/section_transactions/models/transactions_model.dart';
-import 'package:fintracker/section_settings/category/category_controller.dart';
 import 'package:fintracker/section_settings/category/category_model.dart';
 import 'package:fintracker/section_settings/type/type_model.dart';
 
 /// A controller that manages business logic for Transactions.
-/// 
-/// It handles CRUD operations, complex search queries, and logic for 
+///
+/// It handles CRUD operations, complex search queries, and logic for
 /// suggesting likely categories based on user history.
 class TransactionController {
-  final CategoryController categoryController = CategoryController();
+  static const String _table = 'transactions';
 
-  /// Validates a transaction's basic properties before saving.
-  /// 
-  /// Returns a [String] error message if validation fails, or [null] if valid.
-  String? validateTransaction({
-    required String amountStr,
-    required int? fromCategoryId,
-    required int? toCategoryId,
-  }) {
-    final amount = double.tryParse(amountStr) ?? 0.0;
+  /// Shared SQL fragment for transaction field selection with category and type details.
+  static const String _transactionSelectFields = '''
+    t.*,
+    fc.name AS fromCategoryName,
+    ft.name AS fromCategoryType,
+    ft.behaviour AS fromCategoryBehaviour,
+    ft.isMyAccount AS fromCategoryIsMyAccount,
+    tc.name AS toCategoryName,
+    tt.name AS toCategoryType,
+    tt.behaviour AS toCategoryBehaviour,
+    tt.isMyAccount AS toCategoryIsMyAccount
+  ''';
 
-    if (amount <= 0.005) {
-      return "Please enter a valid amount greater than 0";
-    }
+  /// Shared SQL fragment for joining transactions with categories and types.
+  static const String _transactionJoinClause = '''
+    LEFT JOIN category fc ON fc.id = t.fromCategoryId
+    LEFT JOIN type ft ON fc.typeId = ft.id
+    LEFT JOIN category tc ON tc.id = t.toCategoryId
+    LEFT JOIN type tt ON tc.typeId = tt.id
+  ''';
 
-    if (fromCategoryId == null || toCategoryId == null) {
-      return "Please select both From and To categories";
-    }
-
-    if (fromCategoryId == toCategoryId) {
-      return "From and To categories cannot be the same";
-    }
-
-    return null; // No error
-  }
-
-  /// Constructs a [TransactionModel] from raw UI inputs.
-  TransactionModel buildTransaction({
+  /// Validates inputs, builds a [TransactionModel], and persists it in one atomic step.
+  ///
+  /// Throws a [FormatException] with a user-readable message if validation fails.
+  /// The caller (form) only needs to catch this to display feedback — no separate
+  /// validation call or manual model construction required.
+  Future<void> prepareAndSave({
     required bool isEditing,
     required TransactionModel? oldTransaction,
     required String amountStr,
@@ -47,119 +46,140 @@ class TransactionController {
     required int? toCategoryId,
     required DateTime date,
     required bool isActive,
-  }) {
-    return TransactionModel(
-      id: isEditing ? oldTransaction!.id : null,
+  }) async {
+    // --- Validate ---
+    final amount = double.tryParse(amountStr) ?? 0.0;
+    if (amount <= 0.005) {
+      throw const FormatException("Please enter a valid amount greater than 0");
+    }
+    if (fromCategoryId == null || toCategoryId == null) {
+      throw const FormatException("Please select both From and To categories");
+    }
+    if (fromCategoryId == toCategoryId) {
+      throw const FormatException("From and To categories cannot be the same");
+    }
+
+    // --- Build ---
+    final now = DateTime.now();
+    final transaction = TransactionModel(
+      id: isEditing ? oldTransaction?.id : null,
       date: date,
-      amount: double.parse(amountStr).abs(),
+      amount: amount.abs(),
       description: description.trim(),
       fromCategoryId: fromCategoryId,
       toCategoryId: toCategoryId,
       isActive: isActive,
-      createdAt: isEditing ? oldTransaction!.createdAt : DateTime.now(),
-      updatedAt: isEditing ? DateTime.now() : null,
+      createdAt: isEditing ? (oldTransaction?.createdAt ?? now) : now,
+      updatedAt: isEditing ? now : null,
     );
-  }
 
-
-  Future<void> saveTransaction({
-    required bool isEditing,
-    required TransactionModel transaction,
-  }) async {
-    if (isEditing) {
-      await updateTransaction(transaction);
+    // --- Save ---
+    final db = await DatabaseService.database;
+    if (isEditing && transaction.id != null) {
+      await db.update(
+        _table,
+        transaction.toMap(),
+        where: 'id = ?',
+        whereArgs: [transaction.id],
+      );
     } else {
-      await insertTransaction(transaction);
+      await db.insert(
+        _table,
+        transaction.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.abort,
+      );
     }
   }
 
+  /// Inserts a new transaction into the database.
   Future<int> insertTransaction(TransactionModel transaction) async {
     final db = await DatabaseService.database;
-
     return await db.insert(
-      'transactions',
+      _table,
       transaction.toMap(),
       conflictAlgorithm: ConflictAlgorithm.abort,
     );
   }
 
+  /// Updates an existing transaction in the database.
+  Future<int> updateTransaction(TransactionModel transaction) async {
+    final db = await DatabaseService.database;
+    return await db.update(
+      _table,
+      transaction.toMap(),
+      where: 'id = ?',
+      whereArgs: [transaction.id],
+    );
+  }
+
   /// Retrieves all distinct months for which there are active transactions.
-  /// 
+  ///
   /// Returns a sorted list of [DateTime] objects representing the first of each month.
   Future<List<DateTime>> getActiveTransactionMonths() async {
     final db = await DatabaseService.database;
+    // Using strftime for cleaner month extraction if dates are ISO8601
     final results = await db.rawQuery('''
-      SELECT DISTINCT substr(date, 1, 7) as year_month
-      FROM transactions
+      SELECT DISTINCT strftime('%Y-%m', date) as year_month
+      FROM $_table
       WHERE isActive = 1
       ORDER BY year_month DESC
     ''');
 
-    List<DateTime> months = [];
-    for (var row in results) {
-      final String? ym = row['year_month'] as String?;
-      if (ym != null && ym.length == 7) {
-        final parts = ym.split('-');
-        if (parts.length == 2) {
-          final year = int.tryParse(parts[0]);
-          final month = int.tryParse(parts[1]);
-          if (year != null && month != null) {
-            months.add(DateTime(year, month));
-          }
-        }
-      }
+    if (results.isEmpty) {
+      final now = DateTime.now();
+      return [DateTime(now.year, now.month)];
     }
-    
-    if (months.isEmpty) {
-      months.add(DateTime(DateTime.now().year, DateTime.now().month));
-    }
-    
-    return months;
+
+    return results
+        .map((row) {
+          final ym = row['year_month'] as String?;
+          if (ym == null || ym.length != 7) return null;
+          final parts = ym.split('-');
+          return DateTime(int.parse(parts[0]), int.parse(parts[1]));
+        })
+        .whereType<DateTime>()
+        .toList();
   }
 
   /// Fetches transactions from the database based on filters.
-  /// 
-  /// [getActiveOnly]: If true, filters out inactive transactions and categories.
+  ///
+  /// [getActiveOnly]: If true, filters out inactive transactions.
   /// [category]: Optional category ID to filter by.
   /// [nature]: If filtering by category, specifies if it should be "to", "from", or "any".
   /// [startDate]/[endDate]: Optional date range filters.
   Future<List<Map<String, dynamic>>> getTransactions({
     bool getActiveOnly = false,
-    dynamic category,
+    int? category,
     String nature = "any",
     DateTime? startDate,
     DateTime? endDate,
   }) async {
     final db = await DatabaseService.database;
+    final List<String> conditions = [];
+    final List<dynamic> args = [];
 
-    List<String> conditions = [];
-    List<dynamic> args = [];
-
-    /// Active filter (cascading — includes type and category chain)
     if (getActiveOnly) {
-      conditions.add('COALESCE(t.isActive, 1) = ?');
-      args.add(1);
+      conditions.add('COALESCE(t.isActive, 1) = 1');
     }
 
-    /// Date filter
     if (startDate != null) {
       conditions.add('t.date >= ?');
       args.add(startDate.toIso8601String());
     }
+
     if (endDate != null) {
-      final adjustedEndDate = DateTime(
+      final endOfDate = DateTime(
         endDate.year,
         endDate.month,
         endDate.day,
         23,
         59,
         59,
-      );
+      ).toIso8601String();
       conditions.add('t.date <= ?');
-      args.add(adjustedEndDate.toIso8601String());
+      args.add(endOfDate);
     }
 
-    /// Category filter
     if (category != null) {
       if (nature == "to") {
         conditions.add('t.toCategoryId = ?');
@@ -169,201 +189,134 @@ class TransactionController {
         args.add(category);
       } else {
         conditions.add('(t.toCategoryId = ? OR t.fromCategoryId = ?)');
-        args.add(category);
-        args.add(category);
+        args.addAll([category, category]);
       }
     }
 
-    String whereClause = "";
-    if (conditions.isNotEmpty) {
-      whereClause = "WHERE ${conditions.join(' AND ')}";
-    }
+    final String whereClause = conditions.isEmpty
+        ? ""
+        : "WHERE ${conditions.join(' AND ')}";
 
     return await db.rawQuery('''
-      SELECT
-        t.*,
-        fc.name AS fromCategoryName,
-        ft.name AS fromCategoryType,
-        ft.behaviour AS fromCategoryBehaviour,
-        ft.isMyAccount AS fromCategoryIsMyAccount,
-        tc.name AS toCategoryName,
-        tt.name AS toCategoryType,
-        tt.behaviour AS toCategoryBehaviour,
-        tt.isMyAccount AS toCategoryIsMyAccount
-      FROM transactions t
-      LEFT JOIN category fc ON fc.id = t.fromCategoryId
-      LEFT JOIN type ft ON fc.typeId = ft.id
-      LEFT JOIN category tc ON tc.id = t.toCategoryId
-      LEFT JOIN type tt ON tc.typeId = tt.id
+      SELECT $_transactionSelectFields
+      FROM $_table t
+      $_transactionJoinClause
       $whereClause
       ORDER BY t.date DESC
     ''', args);
   }
 
+  /// Searches transactions based on description, category name, or amount.
   Future<List<Map<String, dynamic>>> searchTransactions(
     String query, {
     bool getActiveOnly = false,
   }) async {
     final db = await DatabaseService.database;
-    final String searchString = '%$query%';
-
-    // Try to parse query as a number for amount searching
+    final String searchPattern = '%$query%';
     final double? queryAmount = double.tryParse(query);
 
-    List<dynamic> args = [searchString, searchString, searchString];
-    String amountClause = "";
+    final List<String> conditions = [
+      "(t.description LIKE ? OR fc.name LIKE ? OR tc.name LIKE ?${queryAmount != null ? ' OR t.amount = ?' : ''})",
+    ];
+    final List<dynamic> args = [searchPattern, searchPattern, searchPattern];
 
-    if (queryAmount != null) {
-      amountClause = "OR t.amount = ?";
-      args.add(queryAmount);
-    }
-
-    String whereClause =
-        "(t.description LIKE ? OR fc.name LIKE ? OR tc.name LIKE ? $amountClause)";
+    if (queryAmount != null) args.add(queryAmount);
 
     if (getActiveOnly) {
-      whereClause +=
-          " AND COALESCE(t.isActive, 1) = 1 AND COALESCE(fc.isActive, 1) = 1 AND COALESCE(tc.isActive, 1) = 1 AND COALESCE(ft.isActive, 1) = 1 AND COALESCE(tt.isActive, 1) = 1";
+      conditions.add('COALESCE(t.isActive, 1) = 1');
+      conditions.add('COALESCE(fc.isActive, 1) = 1');
+      conditions.add('COALESCE(tc.isActive, 1) = 1');
+      conditions.add('COALESCE(ft.isActive, 1) = 1');
+      conditions.add('COALESCE(tt.isActive, 1) = 1');
     }
 
     return await db.rawQuery('''
-      SELECT
-        t.*,
-        fc.name AS fromCategoryName,
-        fc.isActive AS fromCategoryIsActive,
-        ft.name AS fromCategoryType,
-        ft.isActive AS fromCategoryTypeIsActive,
-        ft.behaviour AS fromCategoryBehaviour,
-        ft.isMyAccount AS fromCategoryIsMyAccount,
-        tc.name AS toCategoryName,
-        tc.isActive AS toCategoryIsActive,
-        tt.name AS toCategoryType,
-        tt.isActive AS toCategoryTypeIsActive,
-        tt.behaviour AS toCategoryBehaviour,
-        tt.isMyAccount AS toCategoryIsMyAccount
-      FROM transactions t
-      LEFT JOIN category fc ON fc.id = t.fromCategoryId
-      LEFT JOIN type ft ON fc.typeId = ft.id
-      LEFT JOIN category tc ON tc.id = t.toCategoryId
-      LEFT JOIN type tt ON tc.typeId = tt.id
-      WHERE $whereClause
+      SELECT $_transactionSelectFields
+      FROM $_table t
+      $_transactionJoinClause
+      WHERE ${conditions.join(' AND ')}
       ORDER BY t.date DESC
     ''', args);
   }
 
-  Future<int> updateTransaction(TransactionModel transaction) async {
-    final db = await DatabaseService.database;
-
-    return await db.update(
-      'transactions',
-      transaction.toMap(),
-      where: 'id = ?',
-      whereArgs: [transaction.id],
-    );
-  }
-
-  /// Toggles the [isActive] status for a list of transaction [ids].
+  /// Toggles the [isActive] status for a list of transaction [ids] in a single operation.
   Future<void> toggleActive(List<int> ids, bool isActive) async {
     if (ids.isEmpty) return;
     final db = await DatabaseService.database;
-    await db.transaction((txn) async {
-      for (var id in ids) {
-        await txn.update(
-          'transactions',
-          {'isActive': isActive ? 1 : 0},
-          where: 'id = ?',
-          whereArgs: [id],
-        );
-      }
-    });
+    final placeholders = List.filled(ids.length, '?').join(',');
+
+    await db.update(
+      _table,
+      {
+        'isActive': isActive ? 1 : 0,
+        'updatedAt': DateTime.now().toIso8601String(),
+      },
+      where: 'id IN ($placeholders)',
+      whereArgs: ids,
+    );
   }
 
+  /// Deletes a transaction from the database by [id].
   Future<int> deleteTransaction(int id) async {
     final db = await DatabaseService.database;
-
-    return await db.delete('transactions', where: 'id = ?', whereArgs: [id]);
+    return await db.delete(_table, where: 'id = ?', whereArgs: [id]);
   }
 
+  /// Re-activates all transactions associated with a specific category.
   Future<int> activateAllTransactionsForCategory(int categoryId) async {
     final db = await DatabaseService.database;
     return await db.update(
-      'transactions',
+      _table,
       {'isActive': 1, 'updatedAt': DateTime.now().toIso8601String()},
       where: '(fromCategoryId = ? OR toCategoryId = ?)',
       whereArgs: [categoryId, categoryId],
     );
   }
 
-  /// Suggests categories for the "To" or "From" fields based on past usage.
-  /// 
-  /// [baseCategoryId]: The ID of the category already selected in the opposite field.
-  /// [suggestsTo]: If true, suggests a "To" category based on the selected "From" category.
-  /// [allowedBehaviours]: Restrict suggestions to specific accounting behaviours.
+  /// Suggests categories for the "To" or "From" fields based on past usage history.
   Future<List<CategoryModel>> getSuggestedCategories({
     required int? baseCategoryId,
     required bool suggestsTo,
     List<TypeBehaviour>? allowedBehaviours,
-    int limit = 3,
+    int limit = 5,
   }) async {
     final db = await DatabaseService.database;
 
     final String queryField = suggestsTo ? 'toCategoryId' : 'fromCategoryId';
     final String baseField = suggestsTo ? 'fromCategoryId' : 'toCategoryId';
 
-    String behaviourCondition = "";
-    List<dynamic> args = [];
+    final List<String> conditions = ["c.isActive = 1"];
+    final List<dynamic> args = [];
+
+    if (baseCategoryId != null) {
+      conditions.add('t.$baseField = ?');
+      args.add(baseCategoryId);
+    }
 
     if (allowedBehaviours != null && allowedBehaviours.isNotEmpty) {
-      final placeholders = List.generate(
-        allowedBehaviours.length,
-        (_) => '?',
-      ).join(',');
-      behaviourCondition = "AND ty.behaviour IN ($placeholders)";
+      final placeholders = List.filled(allowedBehaviours.length, '?').join(',');
+      conditions.add("ty.behaviour IN ($placeholders)");
       args.addAll(allowedBehaviours.map((b) => b.name));
     }
 
-    if (baseCategoryId == null) {
-      // If no base category, suggest most recently used categories for this slot
-      final List<Map<String, dynamic>> results = await db.rawQuery(
-        '''
-        SELECT 
-          c.*, 
-          ty.name as behaviourName, ty.behaviour, ty.isMyAccount,
-          COUNT(*) as frequency, 
-          MAX(t.date) as last_used
-        FROM transactions t
-        JOIN category c ON t.$queryField = c.id
-        JOIN type ty ON c.typeId = ty.id
-        WHERE c.isActive = 1 $behaviourCondition
-        GROUP BY t.$queryField
-        ORDER BY last_used DESC, frequency DESC
-        LIMIT ?
-      ''',
-        [...args, limit],
-      );
-
-      return results.map((map) => CategoryModel.fromMap(map)).toList();
-    }
-
-    final List<Map<String, dynamic>> results = await db.rawQuery(
+    final results = await db.rawQuery(
       '''
       SELECT 
         c.*, 
         ty.name as behaviourName, ty.behaviour, ty.isMyAccount,
         COUNT(*) as frequency, 
         MAX(t.date) as last_used
-      FROM transactions t
+      FROM $_table t
       JOIN category c ON t.$queryField = c.id
       JOIN type ty ON c.typeId = ty.id
-      WHERE t.$baseField = ? AND c.isActive = 1 $behaviourCondition
+      WHERE ${conditions.join(' AND ')}
       GROUP BY t.$queryField
       ORDER BY last_used DESC, frequency DESC
       LIMIT ?
     ''',
-      [baseCategoryId, ...args, limit],
+      [...args, limit],
     );
 
     return results.map((map) => CategoryModel.fromMap(map)).toList();
   }
 }
-

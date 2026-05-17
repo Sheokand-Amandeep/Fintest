@@ -106,7 +106,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       actions: [
         ...extraActions,
-        if (authController.can(AppPermission.searchTransaction))
+        if (authController.can(AppPermission.pageSearch))
           Padding(
             padding: const EdgeInsets.only(right: 8.0),
             child: IconButton(

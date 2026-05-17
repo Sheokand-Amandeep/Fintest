@@ -314,19 +314,49 @@ class TransactionListItem extends StatelessWidget {
     this.onSelectionChanged,
   });
 
-  Color _getTransactionColor(Map<String, dynamic> tx) {
+  Color? _getTransactionColor(Map<String, dynamic> tx) {
     if (focusCategoryId != null) {
-      if (tx['toCategoryId'] == focusCategoryId) return AppColors.green;
-      if (tx['fromCategoryId'] == focusCategoryId) return AppColors.red;
-      return AppColors.grey;
+      String? focusBehaviour;
+      bool isFrom = false;
+      bool isTo = false;
+      
+      if (tx['fromCategoryId'] == focusCategoryId) {
+        focusBehaviour = tx['fromCategoryBehaviour'];
+        isFrom = true;
+      }
+      if (tx['toCategoryId'] == focusCategoryId) {
+        focusBehaviour = tx['toCategoryBehaviour'];
+        isTo = true;
+      }
+      
+      bool isRed = (focusBehaviour == 'debtor') || isFrom;
+      bool isGreen = (focusBehaviour == 'creditor') || isTo;
+      
+      if (isRed && !isGreen) return AppColors.red;
+      if (isGreen && !isRed) return AppColors.green;
+      return null;
     } else {
-      final fromIsMyAccount = tx['fromCategoryIsMyAccount'] == 1;
-      final toIsMyAccount = tx['toCategoryIsMyAccount'] == 1;
-
-      if (fromIsMyAccount && !toIsMyAccount) return AppColors.red;
-      if (!fromIsMyAccount && toIsMyAccount) return AppColors.green;
-      return AppColors.grey;
+      bool isRed = (tx['toCategoryBehaviour'] == 'debtor') || (tx['fromCategoryIsMyAccount'] == 1);
+      bool isGreen = (tx['fromCategoryBehaviour'] == 'creditor') || (tx['toCategoryIsMyAccount'] == 1);
+      
+      if (isRed && !isGreen) return AppColors.red;
+      if (isGreen && !isRed) return AppColors.green;
+      return null;
     }
+  }
+
+  String _getTransactionTitle(Map<String, dynamic> tx) {
+    final fromName = tx['fromCategoryName'] ?? 'N/A';
+    final toName = tx['toCategoryName'] ?? 'N/A';
+
+    if (focusCategoryId != null) {
+      if (tx['fromCategoryId'] == focusCategoryId && tx['toCategoryId'] != focusCategoryId) {
+        return toName;
+      } else if (tx['toCategoryId'] == focusCategoryId && tx['fromCategoryId'] != focusCategoryId) {
+        return fromName;
+      }
+    }
+    return "$fromName → $toName";
   }
 
   @override
@@ -336,12 +366,12 @@ class TransactionListItem extends StatelessWidget {
     if (tx['date'] == null) return const SizedBox.shrink();
     final date = DateTime.parse(tx['date']);
 
-    final canEdit = authController.can(AppPermission.updateTransaction);
+    final canEdit = authController.can(AppPermission.dbTransactionUpdate);
     final canToggleActive = authController.can(
-      AppPermission.changeTransactionActiveStatus,
+      AppPermission.dbTransactionToggleActive,
     );
     final canMultiSelect = authController.can(
-      AppPermission.multiSelectTransaction,
+      AppPermission.dbTransactionToggleActive,
     );
 
     return Dismissible(
@@ -458,7 +488,7 @@ class TransactionListItem extends StatelessWidget {
                       height: 28,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.1),
+                        color: (color ?? AppColors.grey).withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -466,7 +496,7 @@ class TransactionListItem extends StatelessWidget {
                         style: Theme.of(context).textTheme.labelMedium
                             ?.copyWith(
                               fontWeight: FontWeight.w900,
-                              color: color,
+                              color: color ?? Theme.of(context).colorScheme.onSurface,
                             ),
                       ),
                     ),
@@ -476,14 +506,14 @@ class TransactionListItem extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            "${tx['fromCategoryName'] ?? 'N/A'} → ${tx['toCategoryName'] ?? 'N/A'}",
+                            _getTransactionTitle(tx),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           if (authController.can(
-                                AppPermission.viewTransactionDescription,
+                                AppPermission.pageTransactionDetail,
                               ) &&
                               tx['description'] != null &&
                               tx['description'].toString().isNotEmpty)

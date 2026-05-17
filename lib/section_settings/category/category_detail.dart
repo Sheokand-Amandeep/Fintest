@@ -157,7 +157,7 @@ class _CategoryDetailState extends State<CategoryDetail> with MultiSelectMixin<M
       builder: (context, _, _) => Scaffold(
         appBar: null,
         body: FutureBuilder<double>(
-          future: widget.authController.can(AppPermission.viewCategoryBalanceDetail) ? _getBalance() : Future.value(0.0),
+          future: widget.authController.can(AppPermission.getCategoryBalanceById) ? _getBalance() : Future.value(0.0),
           builder: (context, balanceSnapshot) {
             if (balanceSnapshot.hasError) {
               return EntityDetailLayout(
@@ -196,7 +196,7 @@ class _CategoryDetailState extends State<CategoryDetail> with MultiSelectMixin<M
                     });
                   } : null,
                 ),
-                if (widget.authController.can(AppPermission.viewCategoryBalanceDetail))
+                if (widget.authController.can(AppPermission.getCategoryBalanceById))
                   QuickStatData(
                     icon: Icons.account_balance_rounded,
                     label: "Balance",
@@ -206,11 +206,11 @@ class _CategoryDetailState extends State<CategoryDetail> with MultiSelectMixin<M
                     note: _scope.label,
                   ),
               ],
-              description: (widget.authController.can(AppPermission.viewCategoryDescription) && widget.category.description != null && widget.category.description!.isNotEmpty) ? widget.category.description : null,
+              description: (widget.authController.can(AppPermission.pageCategoryDetail) && widget.category.description != null && widget.category.description!.isNotEmpty) ? widget.category.description : null,
               listTitle: "Recent Activities",
               listHeader: isSelectionActive ? _buildSelectionBar() : null,
               actionButtons: [
-                if (widget.authController.can(AppPermission.bulkActivateTransactions))
+                if (widget.authController.can(AppPermission.dbTransactionActivateAllForCategory))
                   _buildActionButton(
                     context,
                     icon: Icons.playlist_add_check_rounded,
@@ -247,7 +247,7 @@ class _CategoryDetailState extends State<CategoryDetail> with MultiSelectMixin<M
                       }
                     },
                   ),
-                if (widget.authController.can(AppPermission.addTransaction)) ...[
+                if (widget.authController.can(AppPermission.dbTransactionSave)) ...[
                   const SizedBox(width: 8),
                   if (widget.category.type?.behaviour ==
                       TypeBehaviour.creditor)
@@ -449,7 +449,7 @@ class _CategoryDetailState extends State<CategoryDetail> with MultiSelectMixin<M
             ),
           ),
           const Spacer(),
-          if (widget.authController.can(AppPermission.toggleTransactionActive)) ...[
+          if (widget.authController.can(AppPermission.dbTransactionToggleActive)) ...[
              IconButton(
               icon: const Icon(Icons.visibility_off_outlined),
               tooltip: "Hide",
@@ -463,7 +463,7 @@ class _CategoryDetailState extends State<CategoryDetail> with MultiSelectMixin<M
               visualDensity: VisualDensity.compact,
             ),
           ],
-          if (widget.authController.can(AppPermission.deleteTransaction))
+          if (widget.authController.can(AppPermission.dbTransactionDelete))
             IconButton(
               icon: const Icon(Icons.delete_outline_rounded),
               tooltip: "Delete",

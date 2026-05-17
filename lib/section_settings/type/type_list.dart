@@ -136,12 +136,13 @@ class TypeList extends StatefulWidget {
 }
 
 class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
-  final TypeController controller = TypeController();
+  late final TypeController controller;
   late final ValueNotifier<Future<Map<String, dynamic>>> _dataFutureNotifier;
 
   @override
   void initState() {
     super.initState();
+    controller = TypeController(widget.authController);
     initMultiSelect();
     _dataFutureNotifier = ValueNotifier(_fetchTypesAndBalances());
     widget.settingsController.addListener(_onSettingsChanged);
@@ -162,9 +163,9 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
   void showDeleteDialog(TypeModel type) async {
     final canDelete = await controller.canDeleteType(type.id!);
     final hasCascadePermission =
-        widget.authController.can(AppPermission.deleteTypeWithCategories);
+        widget.authController.can(AppPermission.dbTypeDeleteWithCategories);
 
-    if (!context.mounted) return;
+    if (!mounted) return;
 
     if (!canDelete && !hasCascadePermission) {
       showDialog(
@@ -202,14 +203,25 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
             ),
             TextButton(
               onPressed: () async {
-                if (canDelete) {
-                  await controller.deleteType(type.id!);
-                } else {
-                  await controller.deleteTypeWithCategories(type.id!);
+                try {
+                  if (canDelete) {
+                    await controller.deleteType(type.id!);
+                  } else {
+                    await controller.deleteTypeWithCategories(type.id!);
+                  }
+                  if (dialogContext.mounted) {
+                    Navigator.pop(dialogContext);
+                  }
+                  _dataFutureNotifier.value = _fetchTypesAndBalances();
+                } catch (e) {
+                  if (dialogContext.mounted) {
+                    Navigator.pop(dialogContext);
+                  }
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(e.toString())),
+                  );
                 }
-                if (!dialogContext.mounted) return;
-                Navigator.pop(dialogContext);
-                _dataFutureNotifier.value = _fetchTypesAndBalances();
               },
               child: Text(
                 canDelete ? "Delete" : "DELETE EVERYTHING",
@@ -232,7 +244,7 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
     // Update delete button visibility
     bool anyDeletable = false;
     final hasCascade =
-        widget.authController.can(AppPermission.deleteTypeWithCategories);
+        widget.authController.can(AppPermission.dbTypeDeleteWithCategories);
 
     for (var sid in selectedIds) {
       final canDelete = await controller.canDeleteType(sid);
@@ -262,11 +274,22 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
           ),
           TextButton(
             onPressed: () async {
-              await controller.toggleActive(ids, targetState);
-              if (!dialogContext.mounted) return;
-              Navigator.pop(dialogContext);
-              clearSelection();
-              _dataFutureNotifier.value = _fetchTypesAndBalances();
+              try {
+                await controller.toggleActive(ids, targetState);
+                if (dialogContext.mounted) {
+                  Navigator.pop(dialogContext);
+                }
+                clearSelection();
+                _dataFutureNotifier.value = _fetchTypesAndBalances();
+              } catch (e) {
+                if (dialogContext.mounted) {
+                  Navigator.pop(dialogContext);
+                }
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(e.toString())),
+                );
+              }
             },
             child: Text(targetState ? "Show" : "Hide"),
           ),
@@ -294,23 +317,37 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
                 int deleted = 0;
                 int failed = 0;
                 final hasCascade =
-                    widget.authController.can(AppPermission.deleteTypeWithCategories);
+                    widget.authController.can(AppPermission.dbTypeDeleteWithCategories);
 
-                for (var id in typeIds) {
-                  final canDelete = await controller.canDeleteType(id);
-                  if (canDelete) {
-                    await controller.deleteType(id);
-                    deleted++;
-                  } else if (hasCascade) {
-                    await controller.deleteTypeWithCategories(id);
-                    deleted++;
-                  } else {
-                    failed++;
+                try {
+                  for (var id in typeIds) {
+                    final canDelete = await controller.canDeleteType(id);
+                    if (canDelete) {
+                      await controller.deleteType(id);
+                      deleted++;
+                    } else if (hasCascade) {
+                      await controller.deleteTypeWithCategories(id);
+                      deleted++;
+                    } else {
+                      failed++;
+                    }
                   }
+                } catch (e) {
+                  if (dialogContext.mounted) {
+                    Navigator.pop(dialogContext);
+                  }
+                  clearSelection();
+                  _dataFutureNotifier.value = _fetchTypesAndBalances();
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(e.toString())),
+                  );
+                  return;
                 }
 
-                if (!dialogContext.mounted) return;
-                Navigator.pop(dialogContext);
+                if (dialogContext.mounted) {
+                  Navigator.pop(dialogContext);
+                }
                 clearSelection();
                 _dataFutureNotifier.value = _fetchTypesAndBalances();
 
@@ -380,7 +417,7 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
               ),
         actions: isSelectionActive
             ? [
-                if (widget.authController.can(AppPermission.toggleTypeActive)) ...[
+                if (widget.authController.can(AppPermission.dbTypeToggleActive)) ...[
                   IconButton(
                     icon: const Icon(Icons.visibility_off_outlined),
                     tooltip: "Hide",
@@ -392,7 +429,7 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
                     onPressed: () => _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), true),
                   ),
                 ],
-                if (widget.authController.can(AppPermission.deleteType) && _canDeleteSelection)
+                if (widget.authController.can(AppPermission.dbTypeDelete) && _canDeleteSelection)
                   IconButton(
                     icon: const Icon(Icons.delete),
                     onPressed: () =>
@@ -432,14 +469,26 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
               return ListView.builder(
                 padding: const EdgeInsets.only(bottom: 100, top: 10),
                 itemCount: types.length,
-                itemBuilder: (context, index) {
+                itemBuilder: (itemContext, index) {
                   final type = types[index];
                   final balance = balances[type.id] ?? 0.0;
                   final canMultiSelect =
-                      widget.authController.can(AppPermission.multiSelectType);
+                      widget.authController.can(AppPermission.dbTypeToggleActive);
                   final isSelected = selectedIds.contains(type.id);
+                  final canEdit =
+                      widget.authController.can(AppPermission.dbTypeUpdate);
+                  final canToggleActive =
+                      widget.authController.can(AppPermission.dbTypeToggleActive);
+
                   return Dismissible(
                     key: ValueKey(type.id),
+                    direction: (canEdit && canToggleActive)
+                        ? DismissDirection.horizontal
+                        : canEdit
+                            ? DismissDirection.startToEnd
+                            : canToggleActive
+                                ? DismissDirection.endToStart
+                                : DismissDirection.none,
                     background: Container(
                       margin: const EdgeInsets.symmetric(
                         horizontal: 5,
@@ -486,10 +535,18 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
                         return false;
                       }
                       if (direction == DismissDirection.endToStart) {
-                        type.isActive = !(type.isActive ?? true);
-                        await controller.updateType(type);
-                        _dataFutureNotifier.value = _fetchTypesAndBalances();
-                        return true;
+                        try {
+                          type.isActive = !(type.isActive ?? true);
+                          await controller.updateType(type);
+                          _dataFutureNotifier.value = _fetchTypesAndBalances();
+                          return true;
+                        } catch (e) {
+                          if (!context.mounted) return false;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(e.toString())),
+                          );
+                          return false;
+                        }
                       }
                       return false;
                     },

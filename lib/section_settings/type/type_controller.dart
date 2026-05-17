@@ -2,14 +2,25 @@ import 'package:sqflite/sqflite.dart';
 import 'package:fintracker/shared/services/database_service.dart';
 import 'package:fintracker/section_settings/type/type_model.dart';
 import 'package:fintracker/section_settings/category/category_controller.dart';
+import 'package:fintracker/section_auth/auth_controller.dart';
 
 /// A controller that manages business logic for Transaction Types.
 /// 
 /// It handles CRUD operations for types and aggregate balance calculations
 /// across all categories belonging to a specific type.
 class TypeController {
+  final AuthController authController;
+
+  TypeController(this.authController);
+
   /// Inserts a new transaction type into the database.
   Future<int> insertType(TypeModel type) async {
+    if (!authController.can(AppPermission.dbTypeInsert)) {
+      throw SecurityException(
+        "Permission denied to create type",
+        permission: AppPermission.dbTypeInsert,
+      );
+    }
     final db = await DatabaseService.database;
     return await db.insert(
       'type',
@@ -22,6 +33,12 @@ class TypeController {
   /// 
   /// [getActiveOnly]: If true, only returns types marked as active.
   Future<List<TypeModel>> getTypes({bool getActiveOnly = false}) async {
+    if (!authController.can(AppPermission.getTypeList)) {
+      throw SecurityException(
+        "Permission denied to view type list",
+        permission: AppPermission.getTypeList,
+      );
+    }
     final db = await DatabaseService.database;
     final List<Map<String, dynamic>> maps = await db.query(
       'type',
@@ -36,6 +53,13 @@ class TypeController {
 
   /// Retrieves a specific transaction type by its [id].
   Future<TypeModel?> getTypeById(int id) async {
+    if (!authController.can(AppPermission.pageTypeDetail) &&
+        !authController.can(AppPermission.dbTypeUpdate)) {
+      throw SecurityException(
+        "Permission denied to view type detail",
+        permission: AppPermission.pageTypeDetail,
+      );
+    }
     final db = await DatabaseService.database;
     final List<Map<String, dynamic>> maps = await db.query(
       'type',
@@ -51,6 +75,24 @@ class TypeController {
 
   /// Updates an existing transaction type.
   Future<int> updateType(TypeModel type) async {
+    if (!authController.can(AppPermission.dbTypeUpdate)) {
+      throw SecurityException(
+        "Permission denied to update type",
+        permission: AppPermission.dbTypeUpdate,
+      );
+    }
+    
+    // Check if active status is being modified
+    final existing = await getTypeById(type.id!);
+    if (existing != null && existing.isActive != type.isActive) {
+      if (!authController.can(AppPermission.dbTypeToggleActive)) {
+        throw SecurityException(
+          "Permission denied to change type active status",
+          permission: AppPermission.dbTypeToggleActive,
+        );
+      }
+    }
+
     final db = await DatabaseService.database;
     return await db.update(
       'type',
@@ -62,6 +104,12 @@ class TypeController {
 
   /// Deletes a transaction type from the database.
   Future<int> deleteType(int id) async {
+    if (!authController.can(AppPermission.dbTypeDelete)) {
+      throw SecurityException(
+        "Permission denied to delete type",
+        permission: AppPermission.dbTypeDelete,
+      );
+    }
     final db = await DatabaseService.database;
     return await db.delete('type', where: 'id = ?', whereArgs: [id]);
   }
@@ -78,6 +126,12 @@ class TypeController {
   }
 
   Future<void> deleteTypeWithCategories(int id) async {
+    if (!authController.can(AppPermission.dbTypeDeleteWithCategories)) {
+      throw SecurityException(
+        "Permission denied to delete type with categories",
+        permission: AppPermission.dbTypeDeleteWithCategories,
+      );
+    }
     final db = await DatabaseService.database;
     await db.transaction((txn) async {
       // Find all categories for this type
@@ -127,6 +181,12 @@ class TypeController {
     DateTime? month,
     DateTime? date,
   }) async {
+    if (!authController.can(AppPermission.getTypeBalance)) {
+      throw SecurityException(
+        "Permission denied to view type balance detail",
+        permission: AppPermission.getTypeBalance,
+      );
+    }
     final CategoryController categoryController = CategoryController();
     // Fetch all categories for this type.
     final categories = await categoryController.getCategories(typeIds: [id]);
@@ -155,6 +215,12 @@ class TypeController {
 
   /// Toggles the [isActive] status for a list of type [ids].
   Future<void> toggleActive(List<int> ids, bool isActive) async {
+    if (!authController.can(AppPermission.dbTypeToggleActive)) {
+      throw SecurityException(
+        "Permission denied to change type active status",
+        permission: AppPermission.dbTypeToggleActive,
+      );
+    }
     if (ids.isEmpty) return;
     final db = await DatabaseService.database;
     await db.transaction((txn) async {
@@ -169,5 +235,3 @@ class TypeController {
     });
   }
 }
-
-
