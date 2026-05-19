@@ -5,11 +5,21 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:local_auth/local_auth.dart';
 
 /// Defines the available user classes in the application.
-enum UserRole {
-  admin,
-  powerUser,
-  user,
-  guest,
+enum UserRole { admin, powerUser, user, guest }
+
+extension UserRoleExtension on UserRole {
+  String get displayName {
+    switch (this) {
+      case UserRole.admin:
+        return "Admin";
+      case UserRole.powerUser:
+        return "Power User";
+      case UserRole.user:
+        return "User";
+      case UserRole.guest:
+        return "Guest";
+    }
+  }
 }
 
 /// A comprehensive, structured list of all delegatable rights within the app.
@@ -254,158 +264,97 @@ class AuthController extends ChangeNotifier {
   /// Sets up the initial hardcoded permissions for each role.
   void _initializeDefaultPermissions() {
     _rolePermissions.clear();
+
+    final guestPermissions = <AppPermission>{
+      // Pages
+      AppPermission.pageHomeBalance,
+      AppPermission.pageHomePnl,
+      AppPermission.pageHomeTransactions,
+      AppPermission.pageSearch,
+      AppPermission.pageCategoryList,
+      AppPermission.pageCategoryDetail,
+      AppPermission.pageTypeList,
+      AppPermission.pageTypeDetail,
+
+      // Get Data — balances and lists only
+      AppPermission.getTransactionList,
+      AppPermission.getTransactionSearch,
+      AppPermission.getTransactionActiveMonths,
+      AppPermission.getCategoryList,
+      AppPermission.getCategoryById,
+      AppPermission.getCategorySearch,
+      AppPermission.getCategoryBalances,
+      AppPermission.getCategoryBalanceById,
+      AppPermission.getCategoryBalanceByDate,
+      AppPermission.getCategoryBalanceByMonth,
+      AppPermission.getCategoryBalanceByMonthUpToDate,
+      AppPermission.getCategoryBalanceByBehaviour,
+      AppPermission.getCategoryBalanceByType,
+      AppPermission.getCategoryGrouped,
+      AppPermission.getTypeList,
+      AppPermission.getTypeById,
+      AppPermission.getTypeBalance,
+    };
+
+    final userPermissions = <AppPermission>{
+      ...guestPermissions,
+      // Pages
+      AppPermission.pageTransactionForm,
+      AppPermission.pageTransactionDetail,
+      AppPermission.pageCategoryTransactions,
+      AppPermission.pageAppNotes,
+
+      // DB Changes
+      AppPermission.dbTransactionSave,
+
+      // Get Data
+      AppPermission.getTransactionSuggestedCategories,
+      AppPermission.getChangeTheme,
+    };
+
+    final powerUserPermissions = <AppPermission>{
+      ...userPermissions,
+      // Pages
+      AppPermission.pageCategoryForm,
+      AppPermission.pageTypeForm,
+
+      // DB Changes — transactions
+      AppPermission.dbTransactionUpdate,
+      AppPermission.dbTransactionDelete,
+      AppPermission.dbTransactionToggleActive,
+      AppPermission.dbTransactionActivateAllForCategory,
+
+      // DB Changes — categories
+      AppPermission.dbCategoryInsert,
+      AppPermission.dbCategoryUpdate,
+      AppPermission.dbCategoryDelete,
+      AppPermission.dbCategoryToggleActive,
+      AppPermission.dbCategoryActivateAllForType,
+      AppPermission.dbCategoryUpdateUpiId,
+      AppPermission.dbCategoryUpdateDefaultTo,
+      AppPermission.dbCategoryUpdateDefaultFrom,
+
+      // DB Changes — types
+      AppPermission.dbTypeInsert,
+      AppPermission.dbTypeUpdate,
+      AppPermission.dbTypeDelete,
+      AppPermission.dbTypeToggleActive,
+
+      // Get Data
+      AppPermission.getCategoryExists,
+      AppPermission.getTypeCanDelete,
+      AppPermission.getTypeExists,
+
+      // Settings
+      AppPermission.getShowInactiveRecords,
+      AppPermission.getExportToExcel,
+    };
+
     _rolePermissions.addAll({
-      // Admin gets everything
       UserRole.admin: Set.from(AppPermission.values),
-
-      // Power User: full access except destructive cascade deletes and raw inserts
-      UserRole.powerUser: {
-        // Pages — all
-        AppPermission.pageHomeBalance,
-        AppPermission.pageHomePnl,
-        AppPermission.pageHomeTransactions,
-        AppPermission.pageTransactionForm,
-        AppPermission.pageTransactionDetail,
-        AppPermission.pageCategoryTransactions,
-        AppPermission.pageSearch,
-        AppPermission.pageCategoryList,
-        AppPermission.pageCategoryDetail,
-        AppPermission.pageCategoryForm,
-        AppPermission.pageTypeList,
-        AppPermission.pageTypeDetail,
-        AppPermission.pageTypeForm,
-        AppPermission.pageAppNotes,
-
-        // DB Changes — transactions
-        AppPermission.dbTransactionSave,
-        AppPermission.dbTransactionUpdate,
-        AppPermission.dbTransactionDelete,
-        AppPermission.dbTransactionToggleActive,
-        AppPermission.dbTransactionActivateAllForCategory,
-
-        // DB Changes — categories
-        AppPermission.dbCategoryInsert,
-        AppPermission.dbCategoryUpdate,
-        AppPermission.dbCategoryDelete,
-        AppPermission.dbCategoryToggleActive,
-        AppPermission.dbCategoryActivateAllForType,
-        AppPermission.dbCategoryUpdateUpiId,
-        AppPermission.dbCategoryUpdateDefaultTo,
-        AppPermission.dbCategoryUpdateDefaultFrom,
-
-        // DB Changes — types
-        AppPermission.dbTypeInsert,
-        AppPermission.dbTypeUpdate,
-        AppPermission.dbTypeDelete,
-        AppPermission.dbTypeToggleActive,
-
-        // Get Data — transactions
-        AppPermission.getTransactionList,
-        AppPermission.getTransactionSearch,
-        AppPermission.getTransactionActiveMonths,
-        AppPermission.getTransactionSuggestedCategories,
-
-        // Get Data — categories
-        AppPermission.getCategoryList,
-        AppPermission.getCategoryById,
-        AppPermission.getCategorySearch,
-        AppPermission.getCategoryBalances,
-        AppPermission.getCategoryBalanceById,
-        AppPermission.getCategoryBalanceByDate,
-        AppPermission.getCategoryBalanceByMonth,
-        AppPermission.getCategoryBalanceByMonthUpToDate,
-        AppPermission.getCategoryBalanceByBehaviour,
-        AppPermission.getCategoryBalanceByType,
-        AppPermission.getCategoryExists,
-        AppPermission.getCategoryGrouped,
-
-        // Get Data — types
-        AppPermission.getTypeList,
-        AppPermission.getTypeById,
-        AppPermission.getTypeBalance,
-        AppPermission.getTypeCanDelete,
-        AppPermission.getTypeExists,
-
-        // Settings
-        AppPermission.getShowInactiveRecords,
-        AppPermission.getExportToExcel,
-        AppPermission.getChangeTheme,
-      },
-
-      // User: can add transactions, view everything they're shown, and search
-      UserRole.user: {
-        // Pages
-        AppPermission.pageHomeBalance,
-        AppPermission.pageHomePnl,
-        AppPermission.pageHomeTransactions,
-        AppPermission.pageTransactionForm,
-        AppPermission.pageTransactionDetail,
-        AppPermission.pageCategoryTransactions,
-        AppPermission.pageSearch,
-        AppPermission.pageCategoryList,
-        AppPermission.pageCategoryDetail,
-        AppPermission.pageTypeList,
-        AppPermission.pageTypeDetail,
-        AppPermission.pageAppNotes,
-
-        // DB Changes — transactions (can add only)
-        AppPermission.dbTransactionSave,
-
-        // Get Data — all read access
-        AppPermission.getTransactionList,
-        AppPermission.getTransactionSearch,
-        AppPermission.getTransactionActiveMonths,
-        AppPermission.getTransactionSuggestedCategories,
-        AppPermission.getCategoryList,
-        AppPermission.getCategoryById,
-        AppPermission.getCategorySearch,
-        AppPermission.getCategoryBalances,
-        AppPermission.getCategoryBalanceById,
-        AppPermission.getCategoryBalanceByDate,
-        AppPermission.getCategoryBalanceByMonth,
-        AppPermission.getCategoryBalanceByMonthUpToDate,
-        AppPermission.getCategoryBalanceByBehaviour,
-        AppPermission.getCategoryBalanceByType,
-        AppPermission.getCategoryGrouped,
-        AppPermission.getTypeList,
-        AppPermission.getTypeById,
-        AppPermission.getTypeBalance,
-
-        // Settings
-        AppPermission.getChangeTheme,
-      },
-
-      // Guest: read-only — can view balances and search but cannot add anything
-      UserRole.guest: {
-        // Pages
-        AppPermission.pageHomeBalance,
-        AppPermission.pageHomePnl,
-        AppPermission.pageHomeTransactions,
-        AppPermission.pageSearch,
-        AppPermission.pageCategoryList,
-        AppPermission.pageCategoryDetail,
-        AppPermission.pageTypeList,
-        AppPermission.pageTypeDetail,
-
-        // Get Data — balances and lists only
-        AppPermission.getTransactionList,
-        AppPermission.getTransactionSearch,
-        AppPermission.getTransactionActiveMonths,
-        AppPermission.getCategoryList,
-        AppPermission.getCategoryById,
-        AppPermission.getCategorySearch,
-        AppPermission.getCategoryBalances,
-        AppPermission.getCategoryBalanceById,
-        AppPermission.getCategoryBalanceByDate,
-        AppPermission.getCategoryBalanceByMonth,
-        AppPermission.getCategoryBalanceByMonthUpToDate,
-        AppPermission.getCategoryBalanceByBehaviour,
-        AppPermission.getCategoryBalanceByType,
-        AppPermission.getCategoryGrouped,
-        AppPermission.getTypeList,
-        AppPermission.getTypeById,
-        AppPermission.getTypeBalance,
-      },
+      UserRole.powerUser: powerUserPermissions,
+      UserRole.user: userPermissions,
+      UserRole.guest: guestPermissions,
     });
   }
 
@@ -414,15 +363,19 @@ class AuthController extends ChangeNotifier {
     return _rolePermissions[_currentRole]?.contains(permission) ?? false;
   }
 
+  bool _isPasswordProtectedRole(UserRole role) {
+    return role == UserRole.admin || role == UserRole.powerUser;
+  }
+
   /// Verifies if the password for a given role is correct.
   bool verifyPassword(UserRole role, String password) {
-    if (role != UserRole.admin && role != UserRole.powerUser) return true;
+    if (!_isPasswordProtectedRole(role)) return true;
     return _rolePasswords[role] == password;
   }
 
   /// Updates the password for a given role and persists it.
   Future<void> updatePassword(UserRole role, String newPassword) async {
-    if (role != UserRole.admin && role != UserRole.powerUser) return;
+    if (!_isPasswordProtectedRole(role)) return;
     _rolePasswords[role] = newPassword;
 
     final prefs = await SharedPreferences.getInstance();
@@ -442,10 +395,13 @@ class AuthController extends ChangeNotifier {
   }
 
   /// Attempts to authenticate with biometrics.
-  Future<bool> authenticateWithBiometrics({String reason = 'Authenticate to continue'}) async {
+  Future<bool> authenticateWithBiometrics({
+    String reason = 'Authenticate to continue',
+  }) async {
     try {
       final canAuthenticateWithBiometrics = await _localAuth.canCheckBiometrics;
-      final canAuthenticate = canAuthenticateWithBiometrics || await _localAuth.isDeviceSupported();
+      final canAuthenticate =
+          canAuthenticateWithBiometrics || await _localAuth.isDeviceSupported();
 
       if (!canAuthenticate) return false;
 
@@ -529,13 +485,7 @@ class AuthController extends ChangeNotifier {
         decoded.forEach((roleName, permissionNames) {
           final role = UserRole.values.firstWhere((e) => e.name == roleName);
           final Set<AppPermission> permissions = (permissionNames as List)
-              .map((name) {
-                try {
-                  return AppPermission.values.firstWhere((p) => p.name == name);
-                } catch (_) {
-                  return null; // Ignore obsolete permission names gracefully
-                }
-              })
+              .map((name) => AppPermission.values.asNameMap()[name as String])
               .whereType<AppPermission>()
               .toSet();
           _rolePermissions[role] = permissions;

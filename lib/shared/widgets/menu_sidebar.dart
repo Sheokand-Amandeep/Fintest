@@ -94,8 +94,6 @@ class MenuSidebar extends StatelessWidget {
                         MaterialPageRoute(
                           builder: (context) => UserProfileScreen(
                             authController: authController,
-                            themeController: themeController,
-                            settingsController: settingsController,
                           ),
                         ),
                       );

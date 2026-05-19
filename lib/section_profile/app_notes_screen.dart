@@ -15,7 +15,6 @@ class _AppNotesScreenState extends State<AppNotesScreen> {
 
   final TextEditingController _notesController = TextEditingController();
   Timer? _saveTimer;
-  bool _isLoading = true;
   late final ValueNotifier<bool> _loadingNotifier;
 
   @override
@@ -27,7 +26,7 @@ class _AppNotesScreenState extends State<AppNotesScreen> {
   }
 
   void _onNotesChanged() {
-    if (_isLoading) return;
+    if (_loadingNotifier.value) return;
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 350), () {
       unawaited(_persistNotes());
@@ -38,7 +37,6 @@ class _AppNotesScreenState extends State<AppNotesScreen> {
     final prefs = await SharedPreferences.getInstance();
     _notesController.text = prefs.getString(_notesKey) ?? '';
     if (!mounted) return;
-    _isLoading = false;
     _loadingNotifier.value = false;
   }
 
@@ -90,27 +88,24 @@ class _AppNotesScreenState extends State<AppNotesScreen> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return ValueListenableBuilder<bool>(
-      valueListenable: _loadingNotifier,
-      builder: (context, loading, _) {
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text(
-              'App Notes',
-              style: TextStyle(
-                fontFamily: 'Outfit',
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            actions: [
-              IconButton(
-                onPressed: _clearNotes,
-                icon: const Icon(Icons.delete_outline),
-                tooltip: 'Clear Notes',
-              ),
-            ],
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'App Notes',
+          style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.w800),
+        ),
+        actions: [
+          IconButton(
+            onPressed: _clearNotes,
+            icon: const Icon(Icons.delete_outline),
+            tooltip: 'Clear Notes',
           ),
-          body: loading
+        ],
+      ),
+      body: ValueListenableBuilder<bool>(
+        valueListenable: _loadingNotifier,
+        builder: (context, loading, _) {
+          return loading
               ? const Center(child: CircularProgressIndicator())
               : SafeArea(
                   child: Padding(
@@ -124,9 +119,7 @@ class _AppNotesScreenState extends State<AppNotesScreen> {
                       textAlignVertical: TextAlignVertical.top,
                       keyboardType: TextInputType.multiline,
                       textCapitalization: TextCapitalization.sentences,
-                      style: const TextStyle(
-                        fontFamily: 'Outfit',
-                        fontSize: 17,
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                         height: 1.45,
                         fontWeight: FontWeight.w500,
                       ),
@@ -157,9 +150,9 @@ class _AppNotesScreenState extends State<AppNotesScreen> {
                       ),
                     ),
                   ),
-                ),
-        );
-      },
+                );
+        },
+      ),
     );
   }
 }

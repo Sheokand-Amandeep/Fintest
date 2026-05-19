@@ -1,19 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:fintracker/section_auth/auth_controller.dart';
-import 'package:fintracker/shared/theme/theme_controller.dart';
-import 'package:fintracker/shared/settings/settings_controller.dart';
 
 class UserProfileScreen extends StatefulWidget {
   final AuthController authController;
-  final ThemeController themeController;
-  final SettingsController settingsController;
 
-  const UserProfileScreen({
-    super.key,
-    required this.authController,
-    required this.themeController,
-    required this.settingsController,
-  });
+  const UserProfileScreen({super.key, required this.authController});
 
   @override
   State<UserProfileScreen> createState() => _UserProfileScreenState();
@@ -21,22 +12,12 @@ class UserProfileScreen extends StatefulWidget {
 
 class _UserProfileScreenState extends State<UserProfileScreen> {
   final TextEditingController _passwordController = TextEditingController();
-  final TextEditingController _currentPasswordController = TextEditingController();
+  final TextEditingController _currentPasswordController =
+      TextEditingController();
   final TextEditingController _newPasswordController = TextEditingController();
-  final TextEditingController _confirmPasswordController = TextEditingController();
-
-  String _getRoleName(UserRole role) {
-    switch (role) {
-      case UserRole.admin:
-        return "Admin";
-      case UserRole.powerUser:
-        return "Power User";
-      case UserRole.user:
-        return "User";
-      case UserRole.guest:
-        return "Guest";
-    }
-  }
+  final TextEditingController _confirmPasswordController =
+      TextEditingController();
+  final Map<AppPermission, String> _permissionNameCache = {};
 
   Future<void> _handleRoleSwitch(UserRole targetRole) async {
     if (targetRole == widget.authController.currentRole) return;
@@ -44,13 +25,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     // Check if password is required (switching to Admin or Power User)
     if (targetRole == UserRole.admin || targetRole == UserRole.powerUser) {
       bool success = await widget.authController.authenticateWithBiometrics(
-        reason: 'Authenticate to switch to ${_getRoleName(targetRole)}',
+        reason: 'Authenticate to switch to ${targetRole.displayName}',
       );
-      
+
       if (!success) {
         success = await _showPasswordDialog(targetRole);
       }
-      
+
       if (!success) return;
     }
 
@@ -58,7 +39,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text("Switched to ${_getRoleName(targetRole)} mode"),
+          content: Text("Switched to ${targetRole.displayName} mode"),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -67,8 +48,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   Future<bool> _showPasswordDialog(UserRole role) async {
     _passwordController.clear();
-    final roleName = _getRoleName(role);
-    
+    final roleName = role.displayName;
+
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -107,11 +88,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     );
 
     if (result == true) {
-      // In a real app, this would be a secure check. 
+      // In a real app, this would be a secure check.
       // For this implementation, we use a simple hardcoded password as requested.
       final password = _passwordController.text;
       if (widget.authController.verifyPassword(role, password)) return true;
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -133,19 +114,24 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     await showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("Reset Password", style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold)),
+        title: const Text(
+          "Reset Password",
+          style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold),
+        ),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text("Change password for ${_getRoleName(currentRole)}"),
+              Text("Change password for ${currentRole.displayName}"),
               const SizedBox(height: 16),
               TextField(
                 controller: _currentPasswordController,
                 obscureText: true,
                 decoration: InputDecoration(
                   labelText: "Current Password",
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -154,7 +140,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 obscureText: true,
                 decoration: InputDecoration(
                   labelText: "New Password",
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -163,7 +151,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 obscureText: true,
                 decoration: InputDecoration(
                   labelText: "Confirm New Password",
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ],
@@ -180,23 +170,35 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               final newPass = _newPasswordController.text;
               final confirmPass = _confirmPasswordController.text;
 
-              if (!widget.authController.verifyPassword(currentRole, currentPass)) {
+              if (!widget.authController.verifyPassword(
+                currentRole,
+                currentPass,
+              )) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("Incorrect current password"), backgroundColor: Colors.red),
+                  const SnackBar(
+                    content: Text("Incorrect current password"),
+                    backgroundColor: Colors.red,
+                  ),
                 );
                 return;
               }
 
               if (newPass.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("New password cannot be empty"), backgroundColor: Colors.red),
+                  const SnackBar(
+                    content: Text("New password cannot be empty"),
+                    backgroundColor: Colors.red,
+                  ),
                 );
                 return;
               }
 
               if (newPass != confirmPass) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("New passwords do not match"), backgroundColor: Colors.red),
+                  const SnackBar(
+                    content: Text("New passwords do not match"),
+                    backgroundColor: Colors.red,
+                  ),
                 );
                 return;
               }
@@ -205,7 +207,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               if (context.mounted) {
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("Password updated successfully"), backgroundColor: Colors.green),
+                  const SnackBar(
+                    content: Text("Password updated successfully"),
+                    backgroundColor: Colors.green,
+                  ),
                 );
               }
             },
@@ -219,7 +224,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -240,18 +245,18 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 const SizedBox(height: 24),
                 Text(
                   "Switch Role",
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
                 _buildRoleSwitcher(),
                 const SizedBox(height: 32),
                 Text(
                   "Security",
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
                 Card(
@@ -261,29 +266,43 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     side: BorderSide(color: colorScheme.outlineVariant),
                   ),
                   child: SwitchListTile(
-                    title: const Text("App-Wide Biometric Lock", style: TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: const Text("Require biometric authentication when opening the app"),
+                    title: const Text(
+                      "App-Wide Biometric Lock",
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: const Text(
+                      "Require biometric authentication when opening the app",
+                    ),
                     value: widget.authController.appLockEnabled,
                     onChanged: (value) async {
                       if (value) {
                         // Verify before enabling
-                        final success = await widget.authController.authenticateWithBiometrics(
-                          reason: 'Verify identity to enable app lock',
-                        );
+                        final success = await widget.authController
+                            .authenticateWithBiometrics(
+                              reason: 'Verify identity to enable app lock',
+                            );
                         if (!success && context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text("Biometric verification failed"), backgroundColor: Colors.red),
+                            const SnackBar(
+                              content: Text("Biometric verification failed"),
+                              backgroundColor: Colors.red,
+                            ),
                           );
                           return;
                         }
                       }
                       await widget.authController.setAppLockEnabled(value);
                     },
-                    secondary: Icon(Icons.fingerprint_rounded, color: colorScheme.primary),
+                    secondary: Icon(
+                      Icons.fingerprint_rounded,
+                      color: colorScheme.primary,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 32),
-                if (widget.authController.currentRole == UserRole.admin || widget.authController.currentRole == UserRole.powerUser) ...[
+                if (widget.authController.currentRole == UserRole.admin ||
+                    widget.authController.currentRole ==
+                        UserRole.powerUser) ...[
                   Text(
                     "Permissions Matrix",
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
@@ -325,7 +344,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             CircleAvatar(
               radius: 35,
               backgroundColor: colorScheme.primary,
-              child: const Icon(Icons.person_rounded, size: 40, color: Colors.white),
+              child: const Icon(
+                Icons.person_rounded,
+                size: 40,
+                color: Colors.white,
+              ),
             ),
             const SizedBox(width: 20),
             Expanded(
@@ -341,7 +364,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     ),
                   ),
                   Text(
-                    _getRoleName(currentRole),
+                    currentRole.displayName,
                     style: const TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w900,
@@ -350,24 +373,32 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   ),
                   const SizedBox(height: 4),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: colorScheme.surface,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      currentRole == UserRole.admin ? "FULL ACCESS" : "RESTRICTED",
+                      currentRole == UserRole.admin
+                          ? "FULL ACCESS"
+                          : "RESTRICTED",
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w900,
-                        color: currentRole == UserRole.admin ? Colors.green : Colors.orange,
+                        color: currentRole == UserRole.admin
+                            ? Colors.green
+                            : Colors.orange,
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-            if (currentRole == UserRole.admin || currentRole == UserRole.powerUser)
+            if (currentRole == UserRole.admin ||
+                currentRole == UserRole.powerUser)
               IconButton(
                 onPressed: _showResetPasswordDialog,
                 icon: const Icon(Icons.lock_reset_rounded),
@@ -400,28 +431,33 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 width: itemWidth,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: isSelected 
-                    ? Theme.of(context).colorScheme.primary 
-                    : Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                  color: isSelected
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.surfaceContainerHighest
+                            .withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: isSelected 
-                      ? Theme.of(context).colorScheme.primary 
-                      : Theme.of(context).colorScheme.outlineVariant,
+                    color: isSelected
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.outlineVariant,
                   ),
                 ),
                 child: Column(
                   children: [
                     Icon(
                       _getRoleIcon(role),
-                      color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurfaceVariant,
+                      color: isSelected
+                          ? Colors.white
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      _getRoleName(role),
+                      role.displayName,
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface,
+                        color: isSelected
+                            ? Colors.white
+                            : Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                   ],
@@ -436,17 +472,21 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   IconData _getRoleIcon(UserRole role) {
     switch (role) {
-      case UserRole.admin: return Icons.admin_panel_settings_rounded;
-      case UserRole.powerUser: return Icons.bolt_rounded;
-      case UserRole.user: return Icons.person_rounded;
-      case UserRole.guest: return Icons.visibility_rounded;
+      case UserRole.admin:
+        return Icons.admin_panel_settings_rounded;
+      case UserRole.powerUser:
+        return Icons.bolt_rounded;
+      case UserRole.user:
+        return Icons.person_rounded;
+      case UserRole.guest:
+        return Icons.visibility_rounded;
     }
   }
 
   bool _canDelegate(UserRole targetRole, AppPermission permission) {
     final currentRole = widget.authController.currentRole;
     if (targetRole == UserRole.admin) return false;
-    
+
     if (currentRole == UserRole.admin) {
       return true;
     } else if (currentRole == UserRole.powerUser) {
@@ -459,7 +499,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   Widget _buildPermissionsTable(ColorScheme colorScheme) {
     final allPermissions = AppPermission.values.toList();
     final currentRole = widget.authController.currentRole;
-    
+
     // Only show columns for roles that the current user can modify
     final displayRoles = UserRole.values.where((role) {
       if (currentRole == UserRole.admin) {
@@ -469,11 +509,15 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       }
       return false;
     }).toList();
-    
+
     final permissions = currentRole == UserRole.admin
         ? allPermissions
-        : allPermissions.where((p) => widget.authController.roleHasPermission(currentRole, p)).toList();
-    
+        : allPermissions
+              .where(
+                (p) => widget.authController.roleHasPermission(currentRole, p),
+              )
+              .toList();
+
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
@@ -484,42 +528,63 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: DataTable(
-            headingRowColor: WidgetStateProperty.all(colorScheme.surfaceContainerHighest.withValues(alpha: 0.5)),
+            headingRowColor: WidgetStateProperty.all(
+              colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+            ),
             columnSpacing: 24,
             columns: [
-              const DataColumn(label: Text("Permission", style: TextStyle(fontWeight: FontWeight.bold))),
-              ...displayRoles.map((role) => DataColumn(
+              const DataColumn(
                 label: Text(
-                  _getRoleName(role).split(' ')[0], // Short name
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: widget.authController.currentRole == role ? colorScheme.primary : null,
+                  "Permission",
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+              ...displayRoles.map(
+                (role) => DataColumn(
+                  label: Text(
+                    role.displayName.split(' ')[0], // Short name
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: widget.authController.currentRole == role
+                          ? colorScheme.primary
+                          : null,
+                    ),
                   ),
                 ),
-              )),
+              ),
             ],
             rows: permissions.map((p) {
               return DataRow(
                 cells: [
-                  DataCell(Text(_formatPermissionName(p.name))),
+                  DataCell(Text(_formatPermissionName(p))),
                   ...displayRoles.map((role) {
-                    final has = widget.authController.roleHasPermission(role, p);
+                    final has = widget.authController.roleHasPermission(
+                      role,
+                      p,
+                    );
                     final canEdit = _canDelegate(role, p);
-                    
+
                     return DataCell(
                       Center(
-                        child: canEdit 
+                        child: canEdit
                             ? Checkbox(
                                 value: has,
                                 onChanged: (value) {
-                                  widget.authController.togglePermission(role, p);
+                                  widget.authController.togglePermission(
+                                    role,
+                                    p,
+                                  );
                                 },
                                 activeColor: colorScheme.primary,
                               )
                             : Icon(
-                                has ? Icons.check_circle_rounded : Icons.cancel_rounded,
+                                has
+                                    ? Icons.check_circle_rounded
+                                    : Icons.cancel_rounded,
                                 size: 18,
-                                color: has ? Colors.green : Colors.red.withValues(alpha: 0.3),
+                                color: has
+                                    ? Colors.green
+                                    : Colors.red.withValues(alpha: 0.3),
                               ),
                       ),
                     );
@@ -533,12 +598,18 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     );
   }
 
-  String _formatPermissionName(String name) {
+  String _formatPermissionName(AppPermission permission) {
+    if (_permissionNameCache.containsKey(permission)) {
+      return _permissionNameCache[permission]!;
+    }
+    final name = permission.name;
     final result = name.replaceAllMapped(
-      RegExp(r'([A-Z])'), 
-      (match) => ' ${match.group(0)}'
+      RegExp(r'([A-Z])'),
+      (match) => ' ${match.group(0)}',
     );
-    return result[0].toUpperCase() + result.substring(1);
+    final formatted = result[0].toUpperCase() + result.substring(1);
+    _permissionNameCache[permission] = formatted;
+    return formatted;
   }
 
   @override
@@ -550,4 +621,3 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     super.dispose();
   }
 }
-
