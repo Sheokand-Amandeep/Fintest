@@ -8,6 +8,7 @@ import 'package:fintracker/section_transactions/widgets/transactions_form.dart';
 import 'package:fintracker/section_transactions/widgets/category_transactions.dart';
 import 'package:fintracker/section_transactions/widgets/transaction_list_view.dart';
 import 'package:fintracker/shared/utils/utils.dart';
+import 'package:fintracker/shared/utils/dialogs.dart';
 import 'package:fintracker/shared/settings/settings_controller.dart';
 import 'package:fintracker/section_auth/auth_controller.dart';
 import 'package:fintracker/section_settings/type/type_detail.dart';
@@ -32,51 +33,71 @@ class CategoryDetail extends StatefulWidget {
   State<CategoryDetail> createState() => _CategoryDetailState();
 }
 
-class _CategoryDetailState extends State<CategoryDetail> with MultiSelectMixin<Map<String, dynamic>> {
+class _CategoryDetailState extends State<CategoryDetail>
+    with MultiSelectMixin<Map<String, dynamic>> {
   CategoryBalanceScope get _scope =>
       widget.balanceScope ?? const CategoryBalanceScope.allTime();
 
-  Future<double> _getBalance() async {
-    try {
-      final categoryId = widget.category.id;
-      if (categoryId == null) return 0.0;
+  Future<(double, List<Map<String, dynamic>>)> _fetchDetailData() async {
+    final categoryId = widget.category.id;
+    if (categoryId == null) return (0.0, <Map<String, dynamic>>[]);
 
-      switch (_scope.type) {
-        case CategoryBalanceScopeType.month:
-          if (_scope.date == null) return 0.0;
-          return await CategoryController().getBalanceByMonth(categoryId, _scope.date!);
-        case CategoryBalanceScopeType.upToDate:
-          if (_scope.date == null) return 0.0;
-          return await CategoryController().getBalanceByDate(categoryId, _scope.date!);
-        case CategoryBalanceScopeType.allTime:
-          return await CategoryController().getBalanceById(categoryId);
-      }
-    } catch (e) {
-      debugPrint("Error in _getBalance: $e");
-      return 0.0;
-    }
+    final canGetBalance = widget.authController.can(
+      AppPermission.getCategoryBalanceById,
+    );
+
+    final results = await Future.wait([
+      // Balance fetch
+      canGetBalance
+          ? () async {
+              try {
+                switch (_scope.type) {
+                  case CategoryBalanceScopeType.month:
+                    if (_scope.date == null) return 0.0;
+                    return await CategoryController().getBalanceByMonth(
+                      categoryId,
+                      _scope.date!,
+                    );
+                  case CategoryBalanceScopeType.upToDate:
+                    if (_scope.date == null) return 0.0;
+                    return await CategoryController().getBalanceByDate(
+                      categoryId,
+                      _scope.date!,
+                    );
+                  case CategoryBalanceScopeType.allTime:
+                    return await CategoryController().getBalanceById(
+                      categoryId,
+                    );
+                }
+              } catch (e) {
+                debugPrint("Error fetching balance: $e");
+                return 0.0;
+              }
+            }()
+          : Future.value(0.0),
+      // Transactions fetch
+      () async {
+        try {
+          return await TransactionController().getTransactions(
+            category: categoryId,
+            getActiveOnly: !widget.settingsController.showHiddenItems,
+            startDate: _scope.startDate,
+            endDate: _scope.endDate,
+          );
+        } catch (e) {
+          debugPrint("Error fetching transactions: $e");
+          return <Map<String, dynamic>>[];
+        }
+      }(),
+    ]);
+
+    return (results[0] as double, results[1] as List<Map<String, dynamic>>);
   }
 
   @override
   void dispose() {
     _uiRefresh.dispose();
     super.dispose();
-  }
-
-  Future<List<Map<String, dynamic>>> _getScopedTransactions() async {
-    try {
-      if (widget.category.id == null) return [];
-      
-      return await TransactionController().getTransactions(
-        category: widget.category.id,
-        getActiveOnly: !widget.settingsController.showHiddenItems,
-        startDate: _scope.startDate,
-        endDate: _scope.endDate,
-      );
-    } catch (e) {
-      debugPrint("Error in _getScopedTransactions: $e");
-      return [];
-    }
   }
 
   late final ValueNotifier<int> _uiRefresh;
@@ -95,58 +116,40 @@ class _CategoryDetailState extends State<CategoryDetail> with MultiSelectMixin<M
   }
 
   void _showBulkDeleteDialog(List<int> ids) {
-    showDialog(
+    showBulkOperationDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text("Delete Transactions"),
-        content: Text("Are you sure you want to delete ${ids.length} transactions?"),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text("Cancel"),
-          ),
-          TextButton(
-            onPressed: () async {
-              final txController = TransactionController();
-              for (var id in ids) {
-                await txController.deleteTransaction(id);
-              }
-              if (!dialogContext.mounted) return;
-              Navigator.pop(dialogContext);
-              clearSelection();
-              _uiRefresh.value++;
-            },
-            child: const Text("Delete"),
-          ),
-        ],
-      ),
+      title: "Delete Transactions",
+      message: "Are you sure you want to delete ${ids.length} transactions?",
+      confirmLabel: "Delete",
+      destructive: true,
+      onConfirm: (dialogContext) async {
+        final txController = TransactionController();
+        for (var id in ids) {
+          await txController.deleteTransaction(id);
+        }
+        if (!dialogContext.mounted) return;
+        Navigator.pop(dialogContext);
+        clearSelection();
+        _uiRefresh.value++;
+      },
     );
   }
 
   void _showBulkToggleActiveDialog(List<int> ids, bool targetState) {
-    showDialog(
+    showBulkOperationDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(targetState ? "Show Transactions" : "Hide Transactions"),
-        content: Text("Are you sure you want to ${targetState ? 'show' : 'hide'} ${ids.length} transactions?"),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text("Cancel"),
-          ),
-          TextButton(
-            onPressed: () async {
-              final txController = TransactionController();
-              await txController.toggleActive(ids, targetState);
-              if (!dialogContext.mounted) return;
-              Navigator.pop(dialogContext);
-              clearSelection();
-              _uiRefresh.value++;
-            },
-            child: Text(targetState ? "Show" : "Hide"),
-          ),
-        ],
-      ),
+      title: targetState ? "Show Transactions" : "Hide Transactions",
+      message:
+          "Are you sure you want to ${targetState ? 'show' : 'hide'} ${ids.length} transactions?",
+      confirmLabel: targetState ? "Show" : "Hide",
+      onConfirm: (dialogContext) async {
+        final txController = TransactionController();
+        await txController.toggleActive(ids, targetState);
+        if (!dialogContext.mounted) return;
+        Navigator.pop(dialogContext);
+        clearSelection();
+        _uiRefresh.value++;
+      },
     );
   }
 
@@ -154,243 +157,252 @@ class _CategoryDetailState extends State<CategoryDetail> with MultiSelectMixin<M
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
       valueListenable: _uiRefresh,
-      builder: (context, _, _) => Scaffold(
-        appBar: null,
-        body: FutureBuilder<double>(
-          future: widget.authController.can(AppPermission.getCategoryBalanceById) ? _getBalance() : Future.value(0.0),
-          builder: (context, balanceSnapshot) {
-            if (balanceSnapshot.hasError) {
+      builder: (context, _, _) {
+        return Scaffold(
+          appBar: null,
+          body: FutureBuilder<(double, List<Map<String, dynamic>>)>(
+            future: _fetchDetailData(),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return EntityDetailLayout(
+                  title: widget.category.name ?? "Error",
+                  stats: [],
+                  listTitle: "Recent Transactions",
+                  sliverList: SliverFillRemaining(
+                    child: Center(child: Text("Error: ${snapshot.error}")),
+                  ),
+                );
+              }
+
+              final displayBalance = snapshot.data?.$1 ?? 0.0;
+              final transactions = snapshot.data?.$2 ?? [];
+              final isLoading =
+                  snapshot.connectionState == ConnectionState.waiting;
+
               return EntityDetailLayout(
-                title: widget.category.name ?? "Error",
-                stats: [],
-                listTitle: "Recent Transactions",
-                sliverList: SliverFillRemaining(
-                  child: Center(child: Text("Error loading balance: ${balanceSnapshot.error}")),
-                ),
-              );
-            }
-            final displayBalance = balanceSnapshot.data ?? 0.0;
-            
-            return EntityDetailLayout(
-              title: widget.category.name ?? "N/A",
-              stats: [
-                QuickStatData(
-                  icon: Icons.type_specimen_rounded,
-                  label: "Type",
-                  value: widget.category.type?.name?.toUpperCase() ?? "N/A",
-                  isLink: widget.category.type != null,
-                  onTap: widget.category.type != null ? () {
-                    final type = widget.category.type;
-                    if (type == null) return;
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => TypeDetail(
-                          type: type,
-                          settingsController: widget.settingsController,
-                          authController: widget.authController,
-                        ),
-                      ),
-                    ).then((_) {
-                      if (mounted) _uiRefresh.value++;
-                    });
-                  } : null,
-                ),
-                if (widget.authController.can(AppPermission.getCategoryBalanceById))
+                title: widget.category.name ?? "N/A",
+                stats: [
                   QuickStatData(
-                    icon: Icons.account_balance_rounded,
-                    label: "Balance",
-                    value: (displayBalance.isNaN || displayBalance.isInfinite) 
-                        ? "N/A" 
-                        : CurrencyFormatter.format(displayBalance),
-                    note: _scope.label,
+                    icon: Icons.type_specimen_rounded,
+                    label: "Type",
+                    value: widget.category.type?.name?.toUpperCase() ?? "N/A",
+                    isLink: widget.category.type != null,
+                    onTap: widget.category.type != null
+                        ? () {
+                            final type = widget.category.type;
+                            if (type == null) return;
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => TypeDetail(
+                                  type: type,
+                                  settingsController: widget.settingsController,
+                                  authController: widget.authController,
+                                ),
+                              ),
+                            ).then((_) {
+                              if (mounted) _uiRefresh.value++;
+                            });
+                          }
+                        : null,
                   ),
-              ],
-              description: (widget.authController.can(AppPermission.pageCategoryDetail) && widget.category.description != null && widget.category.description!.isNotEmpty) ? widget.category.description : null,
-              listTitle: "Recent Activities",
-              listHeader: isSelectionActive ? _buildSelectionBar() : null,
-              actionButtons: [
-                if (widget.authController.can(AppPermission.dbTransactionActivateAllForCategory))
-                  _buildActionButton(
-                    context,
-                    icon: Icons.playlist_add_check_rounded,
-                    color: Colors.blue,
-                    tooltip: "Activate All Transactions",
-                    onTap: () async {
-                      final confirmed = await showDialog<bool>(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          title: const Text("Bulk Activate"),
-                          content: const Text(
-                            "Activate all transactions for this category?",
+                  if (widget.authController.can(
+                    AppPermission.getCategoryBalanceById,
+                  ))
+                    QuickStatData(
+                      icon: Icons.account_balance_rounded,
+                      label: "Balance",
+                      value: isLoading
+                          ? "..."
+                          : (displayBalance.isNaN || displayBalance.isInfinite)
+                          ? "N/A"
+                          : CurrencyFormatter.format(displayBalance),
+                      note: _scope.label,
+                    ),
+                ],
+                description:
+                    (widget.authController.can(
+                          AppPermission.pageCategoryDetail,
+                        ) &&
+                        widget.category.description != null &&
+                        widget.category.description!.isNotEmpty)
+                    ? widget.category.description
+                    : null,
+                listTitle: "Recent Activities",
+                listHeader: isSelectionActive ? _buildSelectionBar() : null,
+                actionButtons: [
+                  if (widget.authController.can(
+                    AppPermission.dbTransactionActivateAllForCategory,
+                  ))
+                    _buildActionButton(
+                      context,
+                      icon: Icons.playlist_add_check_rounded,
+                      color: Colors.blue,
+                      tooltip: "Activate All Transactions",
+                      onTap: () async {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                            title: const Text("Bulk Activate"),
+                            content: const Text(
+                              "Activate all transactions for this category?",
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(context, false),
+                                child: const Text("Cancel"),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.pop(context, true),
+                                child: const Text("Activate"),
+                              ),
+                            ],
                           ),
-                          actions: [
-                            TextButton(
-                              onPressed: () =>
-                                  Navigator.pop(context, false),
-                              child: const Text("Cancel"),
-                            ),
-                            TextButton(
-                              onPressed: () =>
-                                  Navigator.pop(context, true),
-                              child: const Text("Activate"),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (confirmed == true) {
-                        await TransactionController()
-                            .activateAllTransactionsForCategory(
-                              widget.category.id!,
-                            );
-                        _uiRefresh.value++;
-                      }
-                    },
-                  ),
-                if (widget.authController.can(AppPermission.dbTransactionSave)) ...[
-                  const SizedBox(width: 8),
-                  if (widget.category.type?.behaviour ==
-                      TypeBehaviour.creditor)
-                    _buildActionButton(
-                      context,
-                      icon: Icons.add_rounded,
-                      color: Colors.green,
-                      tooltip: "Add Income (+)",
-                      onTap: () => _openTransactionForm(
-                        context,
-                        isTo: false,
-                      ),
-                    )
-                  else if (widget.category.type?.behaviour ==
-                      TypeBehaviour.debtor)
-                    _buildActionButton(
-                      context,
-                      icon: Icons.add_rounded,
-                      color: Colors.green,
-                      tooltip: "Add Expense (+)",
-                      onTap: () => _openTransactionForm(
-                        context,
-                        isTo: true,
-                      ),
-                    )
-                  else ...[
-                    _buildActionButton(
-                      context,
-                      icon: Icons.add_rounded,
-                      color: Colors.green,
-                      tooltip: "Add To (+)",
-                      onTap: () => _openTransactionForm(
-                        context,
-                        isTo: true,
-                      ),
+                        );
+                        if (confirmed == true) {
+                          await TransactionController()
+                              .activateAllTransactionsForCategory(
+                                widget.category.id!,
+                              );
+                          _uiRefresh.value++;
+                        }
+                      },
                     ),
+                  if (widget.authController.can(
+                    AppPermission.dbTransactionSave,
+                  )) ...[
                     const SizedBox(width: 8),
-                    _buildActionButton(
-                      context,
-                      icon: Icons.remove_rounded,
-                      color: Colors.red,
-                      tooltip: "Add From (-)",
-                      onTap: () => _openTransactionForm(
+                    if (widget.category.type?.behaviour ==
+                        TypeBehaviour.creditor)
+                      _buildActionButton(
                         context,
-                        isTo: false,
+                        icon: Icons.add_rounded,
+                        color: Colors.green,
+                        tooltip: "Add Income (+)",
+                        onTap: () => _openTransactionForm(context, isTo: false),
+                      )
+                    else if (widget.category.type?.behaviour ==
+                        TypeBehaviour.debtor)
+                      _buildActionButton(
+                        context,
+                        icon: Icons.add_rounded,
+                        color: Colors.green,
+                        tooltip: "Add Expense (+)",
+                        onTap: () => _openTransactionForm(context, isTo: true),
+                      )
+                    else ...[
+                      _buildActionButton(
+                        context,
+                        icon: Icons.add_rounded,
+                        color: Colors.green,
+                        tooltip: "Add To (+)",
+                        onTap: () => _openTransactionForm(context, isTo: true),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      _buildActionButton(
+                        context,
+                        icon: Icons.remove_rounded,
+                        color: Colors.red,
+                        tooltip: "Add From (-)",
+                        onTap: () => _openTransactionForm(context, isTo: false),
+                      ),
+                    ],
                   ],
                 ],
-              ],
-              sliverList: FutureBuilder<List<Map<String, dynamic>>>(
-                future: _getScopedTransactions(),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const SliverToBoxAdapter(
-                      child: Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(40.0),
-                          child: CircularProgressIndicator(),
-                        ),
-                      ),
-                    );
-                  }
-
-                  if (snapshot.hasError) {
-                    return SliverToBoxAdapter(
-                      child: Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24.0),
-                          child: Text("Error loading transactions: ${snapshot.error}"),
-                        ),
-                      ),
-                    );
-                  }
-                  final transactions = snapshot.data ?? [];
-
-                  return SliverMainAxisGroup(
-                    slivers: [
-                      TransactionListView(
-                        transactions: transactions,
-                        settingsController: widget.settingsController,
-                        authController: widget.authController,
-                        focusCategoryId: widget.category.id,
-                        onRefresh: () => _uiRefresh.value++,
-                        maxItems: 5,
-                        isSliver: true,
-                        hideMonthHeader: _scope.type == CategoryBalanceScopeType.month,
-                        selectedIds: selectedIds.cast<int>().toSet(),
-                        onSelectionChanged: _onSelectionChanged,
-                      ),
-                      if (transactions.length > 5)
-                        SliverToBoxAdapter(
+                sliverList: isLoading
+                    ? const SliverToBoxAdapter(
+                        child: Center(
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
-                            child: ElevatedButton(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => CategoryTransactions(
-                                      category: widget.category,
-                                      settingsController: widget.settingsController,
-                                      authController: widget.authController,
-                                      balanceScope: _scope,
-                                    ),
-                                  ),
-                                );
-                              },
-                              style: ElevatedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 16),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.05),
-                                foregroundColor: Theme.of(context).colorScheme.primary,
-                                elevation: 0,
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    "VIEW ALL TRANSACTIONS",
-                                    style: Theme.of(context).textTheme.labelLarge
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: 1,
-                                        ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  const Icon(Icons.arrow_forward_rounded, size: 18),
-                                ],
-                              ),
-                            ),
+                            padding: EdgeInsets.all(40.0),
+                            child: CircularProgressIndicator(),
                           ),
                         ),
-                    ],
-                  );
-                },
-              ),
-            );
-          },
-        ),
-      ),
+                      )
+                    : SliverMainAxisGroup(
+                        slivers: [
+                          TransactionListView(
+                            transactions: transactions,
+                            settingsController: widget.settingsController,
+                            authController: widget.authController,
+                            focusCategoryId: widget.category.id,
+                            onRefresh: () => _uiRefresh.value++,
+                            maxItems: 5,
+                            isSliver: true,
+                            hideMonthHeader:
+                                _scope.type == CategoryBalanceScopeType.month,
+                            selectedIds: selectedIds.cast<int>().toSet(),
+                            onSelectionChanged: _onSelectionChanged,
+                          ),
+                          if (transactions.length > 5)
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  8,
+                                  16,
+                                  40,
+                                ),
+                                child: ElevatedButton(
+                                  onPressed: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => CategoryTransactions(
+                                          category: widget.category,
+                                          settingsController:
+                                              widget.settingsController,
+                                          authController: widget.authController,
+                                          balanceScope: _scope,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 16,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    backgroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.05),
+                                    foregroundColor: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
+                                    elevation: 0,
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        "VIEW ALL TRANSACTIONS",
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelLarge
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: 1,
+                                            ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      const Icon(
+                                        Icons.arrow_forward_rounded,
+                                        size: 18,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 
@@ -434,9 +446,13 @@ class _CategoryDetailState extends State<CategoryDetail> with MultiSelectMixin<M
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
+        color: Theme.of(
+          context,
+        ).colorScheme.primaryContainer.withValues(alpha: 0.3),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1)),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+        ),
       ),
       child: Row(
         children: [
@@ -449,17 +465,25 @@ class _CategoryDetailState extends State<CategoryDetail> with MultiSelectMixin<M
             ),
           ),
           const Spacer(),
-          if (widget.authController.can(AppPermission.dbTransactionToggleActive)) ...[
-             IconButton(
+          if (widget.authController.can(
+            AppPermission.dbTransactionToggleActive,
+          )) ...[
+            IconButton(
               icon: const Icon(Icons.visibility_off_outlined),
               tooltip: "Hide",
-              onPressed: () => _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), false),
+              onPressed: () => _showBulkToggleActiveDialog(
+                selectedIds.cast<int>().toList(),
+                false,
+              ),
               visualDensity: VisualDensity.compact,
             ),
-             IconButton(
+            IconButton(
               icon: const Icon(Icons.visibility_outlined),
               tooltip: "Show",
-              onPressed: () => _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), true),
+              onPressed: () => _showBulkToggleActiveDialog(
+                selectedIds.cast<int>().toList(),
+                true,
+              ),
               visualDensity: VisualDensity.compact,
             ),
           ],
@@ -467,7 +491,8 @@ class _CategoryDetailState extends State<CategoryDetail> with MultiSelectMixin<M
             IconButton(
               icon: const Icon(Icons.delete_outline_rounded),
               tooltip: "Delete",
-              onPressed: () => _showBulkDeleteDialog(selectedIds.cast<int>().toList()),
+              onPressed: () =>
+                  _showBulkDeleteDialog(selectedIds.cast<int>().toList()),
               visualDensity: VisualDensity.compact,
             ),
           IconButton(
@@ -481,4 +506,3 @@ class _CategoryDetailState extends State<CategoryDetail> with MultiSelectMixin<M
     );
   }
 }
-

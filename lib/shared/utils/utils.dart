@@ -1,6 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:fintracker/section_settings/type/type_model.dart';
 
+const List<String> monthNames = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
 class CurrencyFormatter {
   static String format(double amount) {
     // Handle negative zero and rounding

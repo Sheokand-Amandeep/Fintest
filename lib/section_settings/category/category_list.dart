@@ -5,12 +5,11 @@ import 'package:fintracker/section_settings/category/category_form.dart';
 import 'package:fintracker/section_transactions/logic/transactions_controller.dart';
 import 'package:fintracker/section_settings/type/type_model.dart';
 import 'package:fintracker/shared/utils/utils.dart';
+import 'package:fintracker/shared/utils/dialogs.dart';
 import 'package:fintracker/shared/settings/settings_controller.dart';
 import 'package:fintracker/section_auth/auth_controller.dart';
 import 'package:fintracker/section_settings/category/category_list_view.dart';
 import 'package:fintracker/section_settings/category/category_balance_scope.dart';
-import 'package:fintracker/section_settings/type/type_controller.dart';
-import 'package:fintracker/section_settings/type/type_form.dart';
 import 'package:fintracker/section_settings/type/type_detail.dart';
 import 'package:fintracker/shared/mixins/multi_select_mixin.dart';
 
@@ -61,9 +60,9 @@ class _TypeHeaderDelegate extends SliverPersistentHeaderDelegate {
   }
 }
 
-class _CategoryListState extends State<CategoryList> with MultiSelectMixin<CategoryModel> {
+class _CategoryListState extends State<CategoryList>
+    with MultiSelectMixin<CategoryModel> {
   CategoryController controller = CategoryController();
-  late final TypeController typeController;
   final GlobalKey _fabKey = GlobalKey();
   final ScrollController _scrollController = ScrollController();
   late final ValueNotifier<
@@ -72,56 +71,6 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
   _dataFutureNotifier;
   late final ValueNotifier<Future<double>?> _netFutureNotifier;
 
-  void _showTypeDeleteDialog(TypeModel type) {
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text("Delete Type"),
-          content: const Text(
-            "Are you sure? This cannot be undone if categories exist for this type.",
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("Cancel"),
-            ),
-            TextButton(
-              onPressed: () async {
-                try {
-                  await typeController.deleteType(type.id!);
-                  if (!context.mounted) return;
-                  Navigator.pop(context);
-                  _refreshData();
-                } catch (e) {
-                  if (!context.mounted) return;
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(e.toString())),
-                  );
-                }
-              },
-              child: const Text("Delete"),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<void> _toggleTypeActive(TypeModel type) async {
-    try {
-      type.isActive = !(type.isActive ?? true);
-      await typeController.updateType(type);
-      _refreshData();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
-    }
-  }
-
   bool get _isPnlView =>
       widget.allowedBehaviours?.contains(TypeBehaviour.debtor) == true &&
       widget.allowedBehaviours?.contains(TypeBehaviour.creditor) == true;
@@ -129,10 +78,9 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
   @override
   void initState() {
     super.initState();
-    typeController = TypeController(widget.authController);
     initMultiSelect();
+    _netFutureNotifier = ValueNotifier(null);
     _dataFutureNotifier = ValueNotifier(_fetchAndFilterData());
-    _netFutureNotifier = ValueNotifier(_isPnlView ? _fetchNet() : null);
     widget.settingsController.addListener(_onSettingsChanged);
   }
 
@@ -142,11 +90,13 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
     setState(() {
       toggleSelection(id);
     });
-    
+
     // Update delete button visibility
     bool anyDeletable = false;
-    final hasCascade = widget.authController.can(AppPermission.dbCategoryDeleteWithTransactions);
-    
+    final hasCascade = widget.authController.can(
+      AppPermission.dbCategoryDeleteWithTransactions,
+    );
+
     for (var sid in selectedIds) {
       final canDelete = await controller.canDeleteCategory(sid);
       if (canDelete || hasCascade) {
@@ -154,7 +104,7 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
         break;
       }
     }
-    
+
     if (mounted) {
       setState(() {
         _canDeleteSelection = anyDeletable;
@@ -163,109 +113,69 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
   }
 
   void _showBulkDeleteDialog(List<int> ids) {
-    showDialog(
+    showBulkOperationDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text("Delete Categories"),
-        content: Text("Are you sure you want to delete ${ids.length} selected categories?"),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("Cancel"),
-          ),
-          TextButton(
-            onPressed: () async {
-              int deleted = 0;
-              int failed = 0;
-              final hasCascade = widget.authController
-                  .can(AppPermission.dbCategoryDeleteWithTransactions);
+      title: "Delete Categories",
+      message:
+          "Are you sure you want to delete ${ids.length} selected categories?",
+      confirmLabel: "Delete",
+      destructive: true,
+      onConfirm: (dialogContext) async {
+        int deleted = 0;
+        int failed = 0;
+        final hasCascade = widget.authController.can(
+          AppPermission.dbCategoryDeleteWithTransactions,
+        );
 
-              for (var id in ids) {
-                final canDelete = await controller.canDeleteCategory(id);
-                if (canDelete) {
-                  await controller.deleteCategory(id);
-                  deleted++;
-                } else if (hasCascade) {
-                  await controller.deleteCategoryWithTransactions(id);
-                  deleted++;
-                } else {
-                  failed++;
-                }
-              }
+        for (var id in ids) {
+          final canDelete = await controller.canDeleteCategory(id);
+          if (canDelete) {
+            await controller.deleteCategory(id);
+            deleted++;
+          } else if (hasCascade) {
+            await controller.deleteCategoryWithTransactions(id);
+            deleted++;
+          } else {
+            failed++;
+          }
+        }
 
-              if (!context.mounted) return;
-              Navigator.pop(context);
-              clearSelection();
-              _refreshData();
+        if (!dialogContext.mounted) return;
+        Navigator.pop(dialogContext);
+        clearSelection();
+        _refreshData();
 
-              if (failed > 0) {
-                showDialog(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: const Text("Bulk Delete Result"),
-                    content: Text(
-                      "Successfully deleted $deleted categories.\nFailed to delete $failed categories because they have transactions and you don't have cascade delete permission.",
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text("OK"),
-                      ),
-                    ],
-                  ),
-                );
-              }
-            },
-            child: const Text("Delete"),
-          ),
-        ],
-      ),
+        if (failed > 0 && mounted) {
+          showInfoDialog(
+            context: context,
+            title: "Bulk Delete Result",
+            message:
+                "Successfully deleted $deleted categories.\nFailed to delete $failed categories because they have transactions and you don't have cascade delete permission.",
+          );
+        }
+      },
     );
   }
 
   void _showBulkToggleActiveDialog(List<int> ids, bool targetState) {
-    showDialog(
+    showBulkOperationDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(targetState ? "Show Categories" : "Hide Categories"),
-        content: Text("Are you sure you want to ${targetState ? 'show' : 'hide'} ${ids.length} categories?"),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text("Cancel"),
-          ),
-          TextButton(
-            onPressed: () async {
-              await controller.toggleActive(ids, targetState);
-              if (!dialogContext.mounted) return;
-              Navigator.pop(dialogContext);
-              clearSelection();
-              _refreshData();
-            },
-            child: Text(targetState ? "Show" : "Hide"),
-          ),
-        ],
-      ),
+      title: targetState ? "Show Categories" : "Hide Categories",
+      message:
+          "Are you sure you want to ${targetState ? 'show' : 'hide'} ${ids.length} categories?",
+      confirmLabel: targetState ? "Show" : "Hide",
+      onConfirm: (dialogContext) async {
+        await controller.toggleActive(ids, targetState);
+        if (!dialogContext.mounted) return;
+        Navigator.pop(dialogContext);
+        clearSelection();
+        _refreshData();
+      },
     );
   }
 
   void _loadData() {
     _dataFutureNotifier.value = _fetchAndFilterData();
-    _netFutureNotifier.value = _isPnlView ? _fetchNet() : null;
-  }
-
-  Future<double> _fetchNet() async {
-    double net = 0;
-    final behaviours = [TypeBehaviour.creditor, TypeBehaviour.debtor];
-    for (var b in behaviours) {
-      final val = await controller.getBalanceByBehaviour(
-        b,
-        month: widget.settingsController.pnlMonth,
-      );
-      if (b == TypeBehaviour.creditor) net += val;
-      if (b == TypeBehaviour.debtor) net -= val;
-    }
-    return net;
   }
 
   Future<({List<CategoryModel> categories, Map<int, double> balances})>
@@ -287,6 +197,19 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
       final balance = balances[cat.id!] ?? 0.0;
       return balance.abs() >= 0.005;
     }).toList();
+
+    if (_isPnlView) {
+      double net = 0.0;
+      for (var cat in filtered) {
+        final bal = balances[cat.id!] ?? 0.0;
+        if (cat.type?.behaviour == TypeBehaviour.creditor) {
+          net += bal;
+        } else if (cat.type?.behaviour == TypeBehaviour.debtor) {
+          net -= bal;
+        }
+      }
+      _netFutureNotifier.value = Future.value(net);
+    }
 
     return (categories: filtered, balances: balances);
   }
@@ -332,21 +255,6 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
 
     final currentYear = DateTime.now().year;
     final bool multipleYears = months.any((d) => d.year != currentYear);
-    final monthNames = [
-      "Jan",
-      "Feb",
-      "Mar",
-      "Apr",
-      "May",
-      "Jun",
-      "Jul",
-      "Aug",
-      "Sep",
-      "Oct",
-      "Nov",
-      "Dec",
-    ];
-
     if (!mounted) return;
 
     // Get FAB position
@@ -397,24 +305,32 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
           ? AppBar(
               title: Text("${selectedIds.length} selected"),
               actions: [
-                if (widget.authController.can(AppPermission.dbCategoryToggleActive)) ...[
+                if (widget.authController.can(
+                  AppPermission.dbCategoryToggleActive,
+                )) ...[
                   IconButton(
                     icon: const Icon(Icons.visibility_off_outlined),
                     tooltip: "Hide",
-                    onPressed: () => _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), false),
+                    onPressed: () => _showBulkToggleActiveDialog(
+                      selectedIds.cast<int>().toList(),
+                      false,
+                    ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.visibility_outlined),
                     tooltip: "Show",
-                    onPressed: () => _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), true),
+                    onPressed: () => _showBulkToggleActiveDialog(
+                      selectedIds.cast<int>().toList(),
+                      true,
+                    ),
                   ),
                 ],
-                if (widget.authController.can(AppPermission.dbCategoryDelete) && _canDeleteSelection)
+                if (widget.authController.can(AppPermission.dbCategoryDelete) &&
+                    _canDeleteSelection)
                   IconButton(
                     icon: const Icon(Icons.delete),
-                    onPressed: () => _showBulkDeleteDialog(
-                      selectedIds.cast<int>().toList(),
-                    ),
+                    onPressed: () =>
+                        _showBulkDeleteDialog(selectedIds.cast<int>().toList()),
                   ),
                 IconButton(
                   icon: const Icon(Icons.close),
@@ -523,230 +439,149 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
                             balances,
                           );
 
-                          final canEditType = widget.authController.can(
-                            AppPermission.dbTypeUpdate,
-                          );
-                          final canToggleType = widget.authController.can(
-                            AppPermission.dbTypeToggleActive,
-                          );
-
                           return [
                             SizedBox(
                               height: _TypeHeaderDelegate._height,
-                              child: Dismissible(
-                                key: ValueKey('type_header_${type.id}'),
-                                direction: (canEditType && canToggleType)
-                                    ? DismissDirection.horizontal
-                                    : canEditType
-                                    ? DismissDirection.startToEnd
-                                    : canToggleType
-                                    ? DismissDirection.endToStart
-                                    : DismissDirection.none,
-                                background: Container(
-                                  margin: const EdgeInsets.only(
-                                    top: 4,
-                                    bottom: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.green.withValues(
-                                      alpha: 0.1,
-                                    ),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  alignment: Alignment.centerLeft,
-                                  padding: const EdgeInsets.only(left: 20),
-                                  child: const Icon(
-                                    Icons.edit,
-                                    color: AppColors.green,
-                                  ),
-                                ),
-                                secondaryBackground: Container(
-                                  margin: const EdgeInsets.only(
-                                    top: 4,
-                                    bottom: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.orange.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  alignment: Alignment.centerRight,
-                                  padding: const EdgeInsets.only(right: 20),
-                                  child: Icon(
-                                    type.isActive == false
-                                        ? Icons.visibility
-                                        : Icons.block,
-                                    color: Colors.orange,
-                                  ),
-                                ),
-                                confirmDismiss: (direction) async {
-                                  if (direction ==
-                                      DismissDirection.startToEnd) {
-                                    final result = await Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => TypeForm(
-                                          type: type,
-                                          authController: widget.authController,
-                                        ),
-                                      ),
-                                    );
-                                    if (result != null) _refreshData();
-                                    return false;
-                                  } else {
-                                    await _toggleTypeActive(type);
-                                    return true;
+                              child: InkWell(
+                                onTap: () async {
+                                  if (!widget.authController.can(
+                                    AppPermission.pageTypeDetail,
+                                  )) {
+                                    return;
                                   }
+                                  await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => TypeDetail(
+                                        type: type,
+                                        settingsController:
+                                            widget.settingsController,
+                                        authController: widget.authController,
+                                      ),
+                                    ),
+                                  );
+                                  _refreshData();
                                 },
-                                child: InkWell(
-                                  onTap: () async {
-                                    if (!widget.authController.can(
-                                      AppPermission.pageTypeDetail,
-                                    )) {
-                                      return;
-                                    }
-                                    await Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => TypeDetail(
-                                          type: type,
-                                          settingsController:
-                                              widget.settingsController,
-                                          authController: widget.authController,
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  margin: const EdgeInsets.only(
+                                    top: 4,
+                                    bottom: 1,
+                                    left: 1,
+                                    right: 1,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.grey.withValues(
+                                      alpha: 0.05,
+                                    ),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border(
+                                      left: BorderSide(
+                                        color: AppStyles.getTypeColor(
+                                          type.behaviour,
+                                          isMyAccount: type.isMyAccount == true,
                                         ),
-                                      ),
-                                    );
-                                    _refreshData();
-                                  },
-                                  onLongPress:
-                                      widget.authController.can(
-                                        AppPermission.dbTypeDelete,
-                                      )
-                                      ? () => _showTypeDeleteDialog(type)
-                                      : null,
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Container(
-                                    margin: const EdgeInsets.only(
-                                      top: 4,
-                                      bottom: 1,
-                                      left: 1,
-                                      right: 1,
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 6,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.grey.withValues(
-                                        alpha: 0.05,
-                                      ),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border(
-                                        left: BorderSide(
-                                          color: AppStyles.getTypeColor(
-                                            type.behaviour,
-                                            isMyAccount:
-                                                type.isMyAccount == true,
-                                          ),
-                                          width: 4,
-                                        ),
+                                        width: 4,
                                       ),
                                     ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Icon(
-                                              AppStyles.getTypeIcon(
-                                                type.behaviour,
-                                                isMyAccount:
-                                                    type.isMyAccount == true,
-                                              ),
-                                              size: 16,
-                                              color: AppStyles.getTypeColor(
-                                                type.behaviour,
-                                                isMyAccount:
-                                                    type.isMyAccount == true,
-                                              ),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            AppStyles.getTypeIcon(
+                                              type.behaviour,
+                                              isMyAccount:
+                                                  type.isMyAccount == true,
                                             ),
+                                            size: 16,
+                                            color: AppStyles.getTypeColor(
+                                              type.behaviour,
+                                              isMyAccount:
+                                                  type.isMyAccount == true,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            (type.name ?? "UNKNOWN")
+                                                .toUpperCase(),
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelLarge
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w900,
+                                                  letterSpacing: 1.5,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurface
+                                                      .withValues(alpha: 0.6),
+                                                ),
+                                          ),
+                                          if (type.isActive == false) ...[
                                             const SizedBox(width: 8),
-                                            Text(
-                                              (type.name ?? "UNKNOWN")
-                                                  .toUpperCase(),
+                                            const Icon(
+                                              Icons.visibility_off_outlined,
+                                              color: Colors.orange,
+                                              size: 14,
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                      if (widget.authController.can(
+                                        AppPermission.getTypeList,
+                                      ))
+                                        Builder(
+                                          builder: (context) {
+                                            final behaviorColor =
+                                                AppStyles.getTypeColor(
+                                                  type.behaviour,
+                                                  isMyAccount:
+                                                      type.isMyAccount == true,
+                                                );
+                                            return Text(
+                                              "TOTAL: ${CurrencyFormatter.format(visibleTotal)}",
                                               style: Theme.of(context)
                                                   .textTheme
                                                   .labelLarge
                                                   ?.copyWith(
                                                     fontWeight: FontWeight.w900,
-                                                    letterSpacing: 1.5,
-                                                    color: Theme.of(context)
-                                                        .colorScheme
-                                                        .onSurface
-                                                        .withValues(alpha: 0.6),
+                                                    color: behaviorColor,
                                                   ),
-                                            ),
-                                            if (type.isActive == false) ...[
-                                              const SizedBox(width: 8),
-                                              const Icon(
-                                                Icons.visibility_off_outlined,
-                                                color: Colors.orange,
-                                                size: 14,
-                                              ),
-                                            ],
-                                          ],
+                                            );
+                                          },
                                         ),
-                                        if (widget.authController.can(
-                                          AppPermission.getTypeList,
-                                        ))
-                                          Builder(
-                                            builder: (context) {
-                                              final behaviorColor =
-                                                  AppStyles.getTypeColor(
-                                                    type.behaviour,
-                                                    isMyAccount:
-                                                        type.isMyAccount ==
-                                                        true,
-                                                  );
-                                              return Text(
-                                                "TOTAL: ${CurrencyFormatter.format(visibleTotal)}",
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .labelLarge
-                                                    ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.w900,
-                                                      color: behaviorColor,
-                                                    ),
-                                              );
-                                            },
-                                          ),
-                                      ],
-                                    ),
+                                    ],
                                   ),
                                 ),
                               ),
                             ),
-                             CategoryListView(
-                                categories: items,
-                                balances: balances,
-                                settingsController: widget.settingsController,
-                                authController: widget.authController,
-                                onRefresh: _refreshData,
-                                isPnlView: _isPnlView,
-                                selectedIds: selectedIds.cast<int>().toSet(),
-                                onSelectionChanged: _onSelectionChanged,
-                                detailBalanceScope: _isPnlView
-                                    ? CategoryBalanceScope.month(
-                                        widget.settingsController.pnlMonth,
-                                      )
-                                    : CategoryBalanceScope.upToDate(
-                                        widget.settingsController.balanceDate,
-                                      ),
-                                hideZeroBalance: true,
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                              ),
+                            CategoryListView(
+                              categories: items,
+                              balances: balances,
+                              settingsController: widget.settingsController,
+                              authController: widget.authController,
+                              onRefresh: _refreshData,
+                              isPnlView: _isPnlView,
+                              selectedIds: selectedIds.cast<int>().toSet(),
+                              onSelectionChanged: _onSelectionChanged,
+                              detailBalanceScope: _isPnlView
+                                  ? CategoryBalanceScope.month(
+                                      widget.settingsController.pnlMonth,
+                                    )
+                                  : CategoryBalanceScope.upToDate(
+                                      widget.settingsController.balanceDate,
+                                    ),
+                              hideZeroBalance: true,
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                            ),
                           ];
                         }),
                       if (_isPnlView)
@@ -857,4 +692,3 @@ class _CategoryListState extends State<CategoryList> with MultiSelectMixin<Categ
     );
   }
 }
-

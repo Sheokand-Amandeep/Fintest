@@ -3,17 +3,13 @@ import 'package:fintracker/shared/services/database_service.dart';
 import 'package:fintracker/section_settings/type/type_model.dart';
 import 'package:fintracker/section_settings/category/category_model.dart';
 
-String capitalize(String s) {
-  return s.isNotEmpty ? '${s[0].toUpperCase()}${s.substring(1)}' : '';
-}
-
 /// A controller that manages business logic for Categories.
-/// 
-/// It handles CRUD operations and complex balance calculations based on 
+///
+/// It handles CRUD operations and complex balance calculations based on
 /// transaction history and accounting behaviors (Debtor/Creditor).
 class CategoryController {
   /// Calculates the current balance for a list of categories.
-  /// 
+  ///
   /// Supports filtering by a specific [date] or a specific [month].
   /// The balance is calculated as (Incoming - Outgoing) and then adjusted based
   /// on the category's accounting behaviour (e.g., flipping signs for expenses).
@@ -175,11 +171,13 @@ class CategoryController {
     );
   }
 
-  /// Retrieves the lifetime balance for a single category.
-  Future<double> getBalanceById(int categoryId) async {
+  Future<double> _getBalanceHelper(
+    int categoryId, {
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
     final db = await DatabaseService.database;
 
-    // Fetch category with type for behaviour
     final List<Map<String, dynamic>> categoryData = await db.rawQuery(
       '''
       SELECT t.behaviour 
@@ -193,25 +191,31 @@ class CategoryController {
     if (categoryData.isEmpty) return 0.0;
 
     final behaviour = categoryData.first['behaviour']?.toString().toLowerCase();
+    final dateCondition = [
+      if (startDate != null) 'AND date >= ?',
+      if (endDate != null) 'AND date <= ?',
+    ].join(' ');
+    final dateArgs = [
+      if (startDate != null) startDate.toIso8601String(),
+      if (endDate != null) endDate.toIso8601String(),
+    ];
 
-    /// incoming transactions
     final incoming = await db.rawQuery(
       '''
     SELECT SUM(amount) as total
     FROM transactions
-    WHERE toCategoryId = ? AND COALESCE(isActive, 1) = 1
+    WHERE toCategoryId = ? AND COALESCE(isActive, 1) = 1 $dateCondition
   ''',
-      [categoryId],
+      [categoryId, ...dateArgs],
     );
 
-    /// outgoing transactions
     final outgoing = await db.rawQuery(
       '''
     SELECT SUM(amount) as total
     FROM transactions
-    WHERE fromCategoryId = ? AND COALESCE(isActive, 1) = 1
+    WHERE fromCategoryId = ? AND COALESCE(isActive, 1) = 1 $dateCondition
   ''',
-      [categoryId],
+      [categoryId, ...dateArgs],
     );
 
     double incomingSum = (incoming.first['total'] as num?)?.toDouble() ?? 0.0;
@@ -224,187 +228,39 @@ class CategoryController {
     }
 
     return balance;
+  }
+
+  /// Retrieves the lifetime balance for a single category.
+  Future<double> getBalanceById(int categoryId) async {
+    return _getBalanceHelper(categoryId);
   }
 
   Future<double> getBalanceByDate(int categoryId, DateTime date) async {
-    final db = await DatabaseService.database;
-    final endOfDate = DateTime(
-      date.year,
-      date.month,
-      date.day,
-      23,
-      59,
-      59,
-    ).toIso8601String();
-
-    // Fetch category with type for behaviour
-    final List<Map<String, dynamic>> categoryData = await db.rawQuery(
-      '''
-      SELECT t.behaviour 
-      FROM category c 
-      LEFT JOIN type t ON c.typeId = t.id 
-      WHERE c.id = ?
-    ''',
-      [categoryId],
-    );
-
-    if (categoryData.isEmpty) return 0.0;
-
-    final behaviour = categoryData.first['behaviour']?.toString().toLowerCase();
-
-    /// incoming transactions
-    final incoming = await db.rawQuery(
-      '''
-    SELECT SUM(amount) as total
-    FROM transactions
-    WHERE toCategoryId = ? AND COALESCE(isActive, 1) = 1 AND date <= ?
-  ''',
-      [categoryId, endOfDate],
-    );
-
-    /// outgoing transactions
-    final outgoing = await db.rawQuery(
-      '''
-    SELECT SUM(amount) as total
-    FROM transactions
-    WHERE fromCategoryId = ? AND COALESCE(isActive, 1) = 1 AND date <= ?
-  ''',
-      [categoryId, endOfDate],
-    );
-
-    double incomingSum = (incoming.first['total'] as num?)?.toDouble() ?? 0.0;
-    double outgoingSum = (outgoing.first['total'] as num?)?.toDouble() ?? 0.0;
-
-    double balance = incomingSum - outgoingSum;
-
-    if (behaviour == 'creditor') {
-      balance *= -1;
-    }
-
-    return balance;
+    final endOfDate = DateTime(date.year, date.month, date.day, 23, 59, 59);
+    return _getBalanceHelper(categoryId, endDate: endOfDate);
   }
 
   Future<double> getBalanceByMonth(int categoryId, DateTime month) async {
-    final db = await DatabaseService.database;
-
-    final startOfMonth = DateTime(month.year, month.month, 1).toIso8601String();
-    final endOfMonth = DateTime(
-      month.year,
-      month.month + 1,
-      0,
-      23,
-      59,
-      59,
-    ).toIso8601String();
-
-    // Fetch category with type for behaviour
-    final List<Map<String, dynamic>> categoryData = await db.rawQuery(
-      '''
-      SELECT t.behaviour 
-      FROM category c 
-      LEFT JOIN type t ON c.typeId = t.id 
-      WHERE c.id = ?
-    ''',
-      [categoryId],
+    final startOfMonth = DateTime(month.year, month.month, 1);
+    final endOfMonth = DateTime(month.year, month.month + 1, 0, 23, 59, 59);
+    return _getBalanceHelper(
+      categoryId,
+      startDate: startOfMonth,
+      endDate: endOfMonth,
     );
-
-    if (categoryData.isEmpty) return 0.0;
-
-    final behaviour = categoryData.first['behaviour']?.toString().toLowerCase();
-
-    /// incoming transactions
-    final incoming = await db.rawQuery(
-      '''
-    SELECT SUM(amount) as total
-    FROM transactions
-    WHERE toCategoryId = ? AND COALESCE(isActive, 1) = 1 AND date >= ? AND date <= ?
-  ''',
-      [categoryId, startOfMonth, endOfMonth],
-    );
-
-    /// outgoing transactions
-    final outgoing = await db.rawQuery(
-      '''
-    SELECT SUM(amount) as total
-    FROM transactions
-    WHERE fromCategoryId = ? AND COALESCE(isActive, 1) = 1 AND date >= ? AND date <= ?
-  ''',
-      [categoryId, startOfMonth, endOfMonth],
-    );
-
-    double incomingSum = (incoming.first['total'] as num?)?.toDouble() ?? 0.0;
-    double outgoingSum = (outgoing.first['total'] as num?)?.toDouble() ?? 0.0;
-
-    double balance = incomingSum - outgoingSum;
-
-    if (behaviour == 'creditor') {
-      balance *= -1;
-    }
-
-    return balance;
   }
 
   Future<double> getBalanceByMonthUpToDate(
     int categoryId,
     DateTime date,
   ) async {
-    final db = await DatabaseService.database;
-
-    final startOfMonth = DateTime(date.year, date.month, 1).toIso8601String();
-    final endOfDate = DateTime(
-      date.year,
-      date.month,
-      date.day,
-      23,
-      59,
-      59,
-    ).toIso8601String();
-
-    // Fetch category with type for behaviour
-    final List<Map<String, dynamic>> categoryData = await db.rawQuery(
-      '''
-      SELECT t.behaviour 
-      FROM category c 
-      LEFT JOIN type t ON c.typeId = t.id 
-      WHERE c.id = ?
-    ''',
-      [categoryId],
+    final startOfMonth = DateTime(date.year, date.month, 1);
+    final endOfDate = DateTime(date.year, date.month, date.day, 23, 59, 59);
+    return _getBalanceHelper(
+      categoryId,
+      startDate: startOfMonth,
+      endDate: endOfDate,
     );
-
-    if (categoryData.isEmpty) return 0.0;
-
-    final behaviour = categoryData.first['behaviour']?.toString().toLowerCase();
-
-    /// incoming transactions within month up to date
-    final incoming = await db.rawQuery(
-      '''
-    SELECT SUM(amount) as total
-    FROM transactions
-    WHERE toCategoryId = ? AND COALESCE(isActive, 1) = 1 AND date >= ? AND date <= ?
-  ''',
-      [categoryId, startOfMonth, endOfDate],
-    );
-
-    /// outgoing transactions within month up to date
-    final outgoing = await db.rawQuery(
-      '''
-    SELECT SUM(amount) as total
-    FROM transactions
-    WHERE fromCategoryId = ? AND COALESCE(isActive, 1) = 1 AND date >= ? AND date <= ?
-  ''',
-      [categoryId, startOfMonth, endOfDate],
-    );
-
-    double incomingSum = (incoming.first['total'] as num?)?.toDouble() ?? 0.0;
-    double outgoingSum = (outgoing.first['total'] as num?)?.toDouble() ?? 0.0;
-
-    double balance = incomingSum - outgoingSum;
-
-    if (behaviour == 'creditor') {
-      balance *= -1;
-    }
-
-    return balance;
   }
 
   /// Calculates the aggregate balance for all categories sharing a specific [behaviour].
@@ -586,7 +442,7 @@ class CategoryController {
   }
 
   /// Retrieves a list of categories based on various filters.
-  /// 
+  ///
   /// [getActiveOnly]: If true, only returns categories and types that are marked as active.
   /// [typeIds]: Filter by specific type IDs.
   /// [behaviours]: Filter by accounting behaviours.
@@ -756,7 +612,7 @@ class CategoryController {
   }
 
   /// Groups a list of categories by their associated [TypeModel].
-  /// 
+  ///
   /// [isPnlView]: If true, sorts categories to prioritize Income.
   /// Otherwise, prioritizes "My Account" items for a Balance Sheet view.
   Map<TypeModel, List<CategoryModel>> groupCategories(
@@ -816,4 +672,3 @@ class CategoryController {
     return finalGrouped;
   }
 }
-

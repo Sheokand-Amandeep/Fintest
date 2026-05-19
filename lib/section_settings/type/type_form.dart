@@ -10,11 +10,7 @@ class TypeForm extends StatefulWidget {
   final TypeModel? type;
   final AuthController authController;
 
-  const TypeForm({
-    super.key,
-    this.type,
-    required this.authController,
-  });
+  const TypeForm({super.key, this.type, required this.authController});
 
   @override
   State<TypeForm> createState() => _TypeFormState();
@@ -29,7 +25,6 @@ class _TypeFormState extends State<TypeForm> {
   bool nameExists = false;
   bool isMyAccount = false;
   Timer? _debounce;
-  late final ValueNotifier<int> _uiRefresh;
 
   final FocusNode nameFocus = FocusNode();
 
@@ -43,9 +38,8 @@ class _TypeFormState extends State<TypeForm> {
     selectedBehaviour = widget.type?.behaviour ?? TypeBehaviour.general;
     isMyAccount = widget.type?.isMyAccount ?? false;
     isActive = widget.type?.isActive ?? true;
-    _uiRefresh = ValueNotifier<int>(0);
     nameController.addListener(() {
-      _uiRefresh.value++;
+      if (mounted) setState(() {});
     });
   }
 
@@ -83,7 +77,8 @@ class _TypeFormState extends State<TypeForm> {
 
   bool _isDirty() {
     return nameController.text.trim() != (widget.type?.name ?? "") ||
-        selectedBehaviour != (widget.type?.behaviour ?? TypeBehaviour.general) ||
+        selectedBehaviour !=
+            (widget.type?.behaviour ?? TypeBehaviour.general) ||
         isMyAccount != (widget.type?.isMyAccount ?? false) ||
         isActive != (widget.type?.isActive ?? true);
   }
@@ -95,49 +90,43 @@ class _TypeFormState extends State<TypeForm> {
       saveButtonText: isEditing ? "Update Type" : "Create Type",
       onSave:
           (selectedBehaviour == null ||
-                  nameController.text.trim().isEmpty ||
-                  nameExists)
-              ? null
-              : saveType,
+              nameController.text.trim().isEmpty ||
+              nameExists)
+          ? null
+          : saveType,
       isDirty: _isDirty(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ValueListenableBuilder<int>(
-            valueListenable: _uiRefresh,
-            builder:
-                (context, _, _) => TextField(
-                  controller: nameController,
-                  focusNode: nameFocus,
-                  textInputAction: TextInputAction.next,
-                  onChanged: (value) {
-                    if (_debounce?.isActive ?? false) _debounce!.cancel();
-                    _debounce = Timer(const Duration(milliseconds: 400), () async {
-                      String name = capitalize(value.trim());
-                      if (name.isEmpty) {
-                        if (!mounted) return;
-                        nameExists = false;
-                        _uiRefresh.value++;
-                        return;
-                      }
-                      bool exists = await controller.typeExists(
-                        name,
-                        excludeId: widget.type?.id,
-                      );
-                      if (!mounted) return;
-                      nameExists = exists;
-                      _uiRefresh.value++;
-                    });
-                  },
-                  decoration: InputDecoration(
-                    labelText: "Type Name",
-                    hintText: "e.g. Real Account, Expense",
-                    errorText: nameExists ? "Type name already exists" : null,
-                    prefixIcon: const Icon(Icons.label_outline),
-                  ),
-                  style: const TextStyle(fontFamily: 'Outfit'),
-                  autofocus: true,
-                ),
+          TextField(
+            controller: nameController,
+            focusNode: nameFocus,
+            textInputAction: TextInputAction.next,
+            onChanged: (value) {
+              if (_debounce?.isActive ?? false) _debounce!.cancel();
+              _debounce = Timer(const Duration(milliseconds: 400), () async {
+                String name = capitalize(value.trim());
+                if (name.isEmpty) {
+                  if (!mounted) return;
+                  setState(() => nameExists = false);
+                  return;
+                }
+                bool exists = await controller.typeExists(
+                  name,
+                  excludeId: widget.type?.id,
+                );
+                if (!mounted) return;
+                setState(() => nameExists = exists);
+              });
+            },
+            decoration: InputDecoration(
+              labelText: "Type Name",
+              hintText: "e.g. Real Account, Expense",
+              errorText: nameExists ? "Type name already exists" : null,
+              prefixIcon: const Icon(Icons.label_outline),
+            ),
+            style: const TextStyle(fontFamily: 'Outfit'),
+            autofocus: true,
           ),
           const SizedBox(height: 20),
           const Text(
@@ -145,68 +134,53 @@ class _TypeFormState extends State<TypeForm> {
             style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 10),
-          ValueListenableBuilder<int>(
-            valueListenable: _uiRefresh,
-            builder:
-                (context, _, _) => DropdownButtonFormField<TypeBehaviour>(
-                  initialValue: selectedBehaviour,
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.psychology_outlined),
-                    border: OutlineInputBorder(),
-                  ),
-                  items:
-                      TypeBehaviour.values.map((behaviour) {
-                        return DropdownMenuItem(
-                          value: behaviour,
-                          child: Text(
-                            capitalize(behaviour.name),
-                            style: const TextStyle(fontFamily: 'Outfit'),
-                          ),
-                        );
-                      }).toList(),
-                  onChanged: (value) {
-                    selectedBehaviour = value;
-                    _uiRefresh.value++;
-                  },
+          DropdownButtonFormField<TypeBehaviour>(
+            initialValue: selectedBehaviour,
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.psychology_outlined),
+              border: OutlineInputBorder(),
+            ),
+            items: TypeBehaviour.values.map((behaviour) {
+              return DropdownMenuItem(
+                value: behaviour,
+                child: Text(
+                  capitalize(behaviour.name),
+                  style: const TextStyle(fontFamily: 'Outfit'),
                 ),
+              );
+            }).toList(),
+            onChanged: (value) {
+              setState(() => selectedBehaviour = value);
+            },
           ),
           const SizedBox(height: 20),
-          ValueListenableBuilder<int>(
-            valueListenable: _uiRefresh,
-            builder:
-                (context, _, _) => SwitchListTile(
-                  title: const Text(
-                    "My Account",
-                    style: TextStyle(fontFamily: 'Outfit'),
-                  ),
-                  subtitle: Text(
-                    "Enable this if this type represents your own accounts (e.g. Bank, Cash)",
-                    style: Theme.of(context).textTheme.labelSmall,
-                  ),
-                  value: isMyAccount,
-                  onChanged: (value) {
-                    isMyAccount = value;
-                    _uiRefresh.value++;
-                  },
-                ),
+          SwitchListTile(
+            title: const Text(
+              "My Account",
+              style: TextStyle(fontFamily: 'Outfit'),
+            ),
+            subtitle: Text(
+              "Enable this if this type represents your own accounts (e.g. Bank, Cash)",
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
+            value: isMyAccount,
+            onChanged: (value) {
+              setState(() => isMyAccount = value);
+            },
           ),
           if (isEditing)
-            ValueListenableBuilder<int>(
-              valueListenable: _uiRefresh,
-              builder:
-                  (context, _, _) => SwitchListTile(
-                    title: const Text(
-                      "Is Active",
-                      style: TextStyle(fontFamily: 'Outfit'),
-                    ),
-                    value: isActive,
-                    onChanged: widget.authController.can(AppPermission.dbTypeToggleActive)
-                        ? (value) {
-                            isActive = value;
-                            _uiRefresh.value++;
-                          }
-                        : null,
-                  ),
+            SwitchListTile(
+              title: const Text(
+                "Is Active",
+                style: TextStyle(fontFamily: 'Outfit'),
+              ),
+              value: isActive,
+              onChanged:
+                  widget.authController.can(AppPermission.dbTypeToggleActive)
+                  ? (value) {
+                      setState(() => isActive = value);
+                    }
+                  : null,
             ),
         ],
       ),
@@ -218,8 +192,6 @@ class _TypeFormState extends State<TypeForm> {
     nameController.dispose();
     nameFocus.dispose();
     _debounce?.cancel();
-    _uiRefresh.dispose();
     super.dispose();
   }
 }
-

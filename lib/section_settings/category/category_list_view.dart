@@ -21,7 +21,6 @@ class CategoryListView extends StatefulWidget {
   final CategoryBalanceScope? detailBalanceScope;
   final Set<int>? selectedIds;
   final Function(int)? onSelectionChanged;
-  final Function(List<int>)? onDeleteSelected;
 
   const CategoryListView({
     super.key,
@@ -37,7 +36,6 @@ class CategoryListView extends StatefulWidget {
     this.detailBalanceScope,
     this.selectedIds,
     this.onSelectionChanged,
-    this.onDeleteSelected,
   });
 
   @override
@@ -89,11 +87,15 @@ class _CategoryListViewState extends State<CategoryListView> {
           return const SizedBox.shrink();
         }
 
-        final canEdit = widget.authController.can(AppPermission.dbCategoryUpdate);
-        final canToggleActive =
-            widget.authController.can(AppPermission.dbCategoryToggleActive);
-        final canMultiSelect =
-            widget.authController.can(AppPermission.dbCategoryToggleActive);
+        final canEdit = widget.authController.can(
+          AppPermission.dbCategoryUpdate,
+        );
+        final canToggleActive = widget.authController.can(
+          AppPermission.dbCategoryToggleActive,
+        );
+        final canMultiSelect = widget.authController.can(
+          AppPermission.dbCategoryToggleActive,
+        );
         final isSelected = widget.selectedIds?.contains(category.id) ?? false;
 
         return Dismissible(
@@ -101,10 +103,10 @@ class _CategoryListViewState extends State<CategoryListView> {
           direction: (canEdit && canToggleActive)
               ? DismissDirection.horizontal
               : canEdit
-                  ? DismissDirection.startToEnd
-                  : canToggleActive
-                      ? DismissDirection.endToStart
-                      : DismissDirection.none,
+              ? DismissDirection.startToEnd
+              : canToggleActive
+              ? DismissDirection.endToStart
+              : DismissDirection.none,
           background: Container(
             margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 0.5),
             decoration: BoxDecoration(
@@ -157,7 +159,8 @@ class _CategoryListViewState extends State<CategoryListView> {
             isPnlView: widget.isPnlView,
             isSelected: isSelected,
             onTap: () async {
-              if (widget.selectedIds != null && widget.selectedIds!.isNotEmpty) {
+              if (widget.selectedIds != null &&
+                  widget.selectedIds!.isNotEmpty) {
                 widget.onSelectionChanged?.call(category.id!);
               } else {
                 await Navigator.push(
@@ -179,12 +182,11 @@ class _CategoryListViewState extends State<CategoryListView> {
                     widget.onSelectionChanged?.call(category.id!);
                   }
                 : canEdit || canToggleActive
-                    ? () => showDeleteDialog(category)
-                    : null,
+                ? () => showDeleteDialog(category)
+                : null,
           ),
         );
       },
     );
   }
 }
-

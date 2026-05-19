@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:fintracker/section_transactions/widgets/search_screen.dart';
 import 'package:fintracker/shared/settings/settings_controller.dart';
 import 'package:fintracker/section_auth/auth_controller.dart';
+import 'package:fintracker/shared/utils/utils.dart';
 
 class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onMenuPressed;
@@ -46,20 +47,6 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
                 pnlMonth.month == now.month && pnlMonth.year == now.year;
 
             if (!isCurrentMonth) {
-              final monthNames = [
-                "Jan",
-                "Feb",
-                "Mar",
-                "Apr",
-                "May",
-                "Jun",
-                "Jul",
-                "Aug",
-                "Sep",
-                "Oct",
-                "Nov",
-                "Dec",
-              ];
               final monthStr = monthNames[pnlMonth.month - 1];
 
               if (pnlMonth.year != now.year) {
@@ -73,20 +60,6 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
             final now = DateTime.now();
             final balanceDate = settingsController.balanceDate;
             if (!DateUtils.isSameDay(balanceDate, now)) {
-              final monthNames = [
-                "Jan",
-                "Feb",
-                "Mar",
-                "Apr",
-                "May",
-                "Jun",
-                "Jul",
-                "Aug",
-                "Sep",
-                "Oct",
-                "Nov",
-                "Dec",
-              ];
               displayTab =
                   "${balanceDate.day} ${monthNames[balanceDate.month - 1]}";
             }

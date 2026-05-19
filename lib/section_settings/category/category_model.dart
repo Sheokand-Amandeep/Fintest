@@ -1,7 +1,7 @@
 import 'package:fintracker/section_settings/type/type_model.dart';
 
 /// Represents a financial category in the application (e.g., Groceries, Rent, Salary).
-/// 
+///
 /// Categories are linked to a [TypeModel] which determines their financial behavior.
 class CategoryModel {
   /// Unique identifier for the category in the database.
@@ -54,7 +54,7 @@ class CategoryModel {
   }
 
   /// Creates a [CategoryModel] instance from a database [Map].
-  /// 
+  ///
   /// Also handles nested [TypeModel] data if it's present in the map (e.g., from a JOIN query).
   factory CategoryModel.fromMap(Map<String, dynamic> map) {
     return CategoryModel(
@@ -73,5 +73,3 @@ class CategoryModel {
     );
   }
 }
-
-

@@ -1,3 +1,5 @@
+import 'package:fintracker/shared/utils/utils.dart';
+
 enum CategoryBalanceScopeType { allTime, upToDate, month }
 
 class CategoryBalanceScope {
@@ -36,26 +38,11 @@ class CategoryBalanceScope {
       return "All transactions";
     }
 
-    const months = [
-      "Jan",
-      "Feb",
-      "Mar",
-      "Apr",
-      "May",
-      "Jun",
-      "Jul",
-      "Aug",
-      "Sep",
-      "Oct",
-      "Nov",
-      "Dec",
-    ];
-
     if (type == CategoryBalanceScopeType.month) {
-      return "${months[date!.month - 1]} ${date!.year}";
+      return "${monthNames[date!.month - 1]} ${date!.year}";
     }
 
     final day = date!.day.toString().padLeft(2, '0');
-    return "Up to $day ${months[date!.month - 1]} ${date!.year}";
+    return "Up to $day ${monthNames[date!.month - 1]} ${date!.year}";
   }
 }

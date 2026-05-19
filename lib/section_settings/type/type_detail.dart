@@ -7,6 +7,7 @@ import 'package:fintracker/section_settings/category/category_form.dart';
 import 'package:fintracker/shared/settings/settings_controller.dart';
 import 'package:fintracker/section_auth/auth_controller.dart';
 import 'package:fintracker/shared/utils/utils.dart';
+import 'package:fintracker/shared/utils/dialogs.dart';
 import 'package:fintracker/shared/widgets/entity_detail_layout.dart';
 import 'package:fintracker/shared/mixins/multi_select_mixin.dart';
 
@@ -26,7 +27,8 @@ class TypeDetail extends StatefulWidget {
   State<TypeDetail> createState() => _TypeDetailState();
 }
 
-class _TypeDetailState extends State<TypeDetail> with MultiSelectMixin<CategoryModel> {
+class _TypeDetailState extends State<TypeDetail>
+    with MultiSelectMixin<CategoryModel> {
   final CategoryController categoryController = CategoryController();
   late final ValueNotifier<Future<Map<String, dynamic>>> _dataFutureNotifier;
 
@@ -45,9 +47,8 @@ class _TypeDetailState extends State<TypeDetail> with MultiSelectMixin<CategoryM
     final balances = await categoryController.getBalancesForCategories(
       categories.map((c) => c.id!).toList(),
     );
-    final typeBalance = await categoryController.getBalanceByType(
-      widget.type.id!,
-    );
+    // Compute type balance in-memory from already-fetched per-category balances
+    final typeBalance = balances.values.fold<double>(0.0, (sum, b) => sum + b);
     return {
       'categories': categories,
       'balances': balances,
@@ -62,85 +63,61 @@ class _TypeDetailState extends State<TypeDetail> with MultiSelectMixin<CategoryM
   }
 
   void _showBulkDeleteDialog(List<int> ids) {
-    showDialog(
+    showBulkOperationDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text("Delete Categories"),
-        content: Text("Are you sure you want to delete ${ids.length} categories?"),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text("Cancel"),
-          ),
-          TextButton(
-            onPressed: () async {
-              int deleted = 0;
-              int failed = 0;
-              final hasCascade = widget.authController.can(AppPermission.dbCategoryDeleteWithTransactions);
-              for (var id in ids) {
-                final canDelete = await categoryController.canDeleteCategory(id);
-                if (canDelete) {
-                  await categoryController.deleteCategory(id);
-                  deleted++;
-                } else if (hasCascade) {
-                  await categoryController.deleteCategoryWithTransactions(id);
-                  deleted++;
-                } else {
-                  failed++;
-                }
-              }
-              if (!dialogContext.mounted) return;
-              Navigator.pop(dialogContext);
-              clearSelection();
-              _dataFutureNotifier.value = _fetchCategoriesAndBalances();
+      title: "Delete Categories",
+      message: "Are you sure you want to delete ${ids.length} categories?",
+      confirmLabel: "Delete",
+      destructive: true,
+      onConfirm: (dialogContext) async {
+        int deleted = 0;
+        int failed = 0;
+        final hasCascade = widget.authController.can(
+          AppPermission.dbCategoryDeleteWithTransactions,
+        );
+        for (var id in ids) {
+          final canDelete = await categoryController.canDeleteCategory(id);
+          if (canDelete) {
+            await categoryController.deleteCategory(id);
+            deleted++;
+          } else if (hasCascade) {
+            await categoryController.deleteCategoryWithTransactions(id);
+            deleted++;
+          } else {
+            failed++;
+          }
+        }
+        if (!dialogContext.mounted) return;
+        Navigator.pop(dialogContext);
+        clearSelection();
+        _dataFutureNotifier.value = _fetchCategoriesAndBalances();
 
-              if (failed > 0) {
-                if (!mounted) return;
-                showDialog(
-                  context: context,
-                  builder: (innerContext) => AlertDialog(
-                    title: const Text("Bulk Delete Result"),
-                    content: Text("Successfully deleted $deleted categories.\nFailed to delete $failed categories because they have transactions and you don't have cascade delete permission."),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(innerContext),
-                        child: const Text("OK"),
-                      ),
-                    ],
-                  ),
-                );
-              }
-            },
-            child: const Text("Delete"),
-          ),
-        ],
-      ),
+        if (failed > 0 && mounted) {
+          showInfoDialog(
+            context: context,
+            title: "Bulk Delete Result",
+            message:
+                "Successfully deleted $deleted categories.\nFailed to delete $failed categories because they have transactions and you don't have cascade delete permission.",
+          );
+        }
+      },
     );
   }
 
   void _showBulkToggleActiveDialog(List<int> ids, bool targetState) {
-    showDialog(
+    showBulkOperationDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(targetState ? "Show Categories" : "Hide Categories"),
-        content: Text("Are you sure you want to ${targetState ? 'show' : 'hide'} ${ids.length} categories?"),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text("Cancel"),
-          ),
-          TextButton(
-            onPressed: () async {
-              await categoryController.toggleActive(ids, targetState);
-              if (!dialogContext.mounted) return;
-              Navigator.pop(dialogContext);
-              clearSelection();
-              _dataFutureNotifier.value = _fetchCategoriesAndBalances();
-            },
-            child: Text(targetState ? "Show" : "Hide"),
-          ),
-        ],
-      ),
+      title: targetState ? "Show Categories" : "Hide Categories",
+      message:
+          "Are you sure you want to ${targetState ? 'show' : 'hide'} ${ids.length} categories?",
+      confirmLabel: targetState ? "Show" : "Hide",
+      onConfirm: (dialogContext) async {
+        await categoryController.toggleActive(ids, targetState);
+        if (!dialogContext.mounted) return;
+        Navigator.pop(dialogContext);
+        clearSelection();
+        _dataFutureNotifier.value = _fetchCategoriesAndBalances();
+      },
     );
   }
 
@@ -217,7 +194,9 @@ class _TypeDetailState extends State<TypeDetail> with MultiSelectMixin<CategoryM
                 listTitle: "Associated Categories",
                 listHeader: isSelectionActive ? _buildSelectionBar() : null,
                 actionButtons: [
-                  if (widget.authController.can(AppPermission.dbCategoryActivateAllForType))
+                  if (widget.authController.can(
+                    AppPermission.dbCategoryActivateAllForType,
+                  ))
                     _buildActionButton(
                       context,
                       icon: Icons.playlist_add_check_rounded,
@@ -233,33 +212,28 @@ class _TypeDetailState extends State<TypeDetail> with MultiSelectMixin<CategoryM
                             ),
                             actions: [
                               TextButton(
-                                onPressed: () => Navigator.pop(
-                                  context,
-                                  false,
-                                ),
+                                onPressed: () => Navigator.pop(context, false),
                                 child: const Text("Cancel"),
                               ),
                               TextButton(
-                                onPressed: () => Navigator.pop(
-                                  context,
-                                  true,
-                                ),
+                                onPressed: () => Navigator.pop(context, true),
                                 child: const Text("Activate"),
                               ),
                             ],
                           ),
                         );
                         if (confirmed == true) {
-                          await categoryController
-                              .activateAllCategoriesForType(
-                                widget.type.id!,
-                              );
+                          await categoryController.activateAllCategoriesForType(
+                            widget.type.id!,
+                          );
                           _dataFutureNotifier.value =
                               _fetchCategoriesAndBalances();
                         }
                       },
                     ),
-                  if (widget.authController.can(AppPermission.dbCategoryInsert)) ...[
+                  if (widget.authController.can(
+                    AppPermission.dbCategoryInsert,
+                  )) ...[
                     const SizedBox(width: 8),
                     _buildActionButton(
                       context,
@@ -267,16 +241,15 @@ class _TypeDetailState extends State<TypeDetail> with MultiSelectMixin<CategoryM
                       color: Colors.green,
                       tooltip: "Add Category",
                       onTap: () async {
-                        final result =
-                            await Navigator.push<CategoryModel>(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => CategoryForm(
-                                  initialType: widget.type,
-                                authController: widget.authController,
-                                ),
-                              ),
-                            );
+                        final result = await Navigator.push<CategoryModel>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => CategoryForm(
+                              initialType: widget.type,
+                              authController: widget.authController,
+                            ),
+                          ),
+                        );
                         if (result != null && mounted) {
                           _dataFutureNotifier.value =
                               _fetchCategoriesAndBalances();
@@ -286,33 +259,34 @@ class _TypeDetailState extends State<TypeDetail> with MultiSelectMixin<CategoryM
                   ],
                 ],
                 sliverList: categories.isEmpty
-                  ? const SliverToBoxAdapter(
-                      child: Center(
+                    ? const SliverToBoxAdapter(
+                        child: Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(24.0),
+                            child: Text("No categories found for this type"),
+                          ),
+                        ),
+                      )
+                    : SliverToBoxAdapter(
                         child: Padding(
-                          padding: EdgeInsets.all(24.0),
-                          child: Text("No categories found for this type"),
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                          child: CategoryListView(
+                            categories: categories,
+                            balances: balances,
+                            settingsController: widget.settingsController,
+                            authController: widget.authController,
+                            onRefresh: () {
+                              clearSelection();
+                              _dataFutureNotifier.value =
+                                  _fetchCategoriesAndBalances();
+                            },
+                            selectedIds: selectedIds.cast<int>().toSet(),
+                            onSelectionChanged: _onSelectionChanged,
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                          ),
                         ),
                       ),
-                    )
-                  : SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                        child: CategoryListView(
-                          categories: categories,
-                          balances: balances,
-                          settingsController: widget.settingsController,
-                          authController: widget.authController,
-                           onRefresh: () {
-                             clearSelection();
-                             _dataFutureNotifier.value = _fetchCategoriesAndBalances();
-                           },
-                           selectedIds: selectedIds.cast<int>().toSet(),
-                           onSelectionChanged: _onSelectionChanged,
-                           shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                        ),
-                      ),
-                    ),
               );
             },
           );
@@ -356,9 +330,13 @@ class _TypeDetailState extends State<TypeDetail> with MultiSelectMixin<CategoryM
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
+        color: Theme.of(
+          context,
+        ).colorScheme.primaryContainer.withValues(alpha: 0.3),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1)),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+        ),
       ),
       child: Row(
         children: [
@@ -371,17 +349,25 @@ class _TypeDetailState extends State<TypeDetail> with MultiSelectMixin<CategoryM
             ),
           ),
           const Spacer(),
-          if (widget.authController.can(AppPermission.dbCategoryToggleActive)) ...[
-             IconButton(
+          if (widget.authController.can(
+            AppPermission.dbCategoryToggleActive,
+          )) ...[
+            IconButton(
               icon: const Icon(Icons.visibility_off_outlined),
               tooltip: "Hide",
-              onPressed: () => _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), false),
+              onPressed: () => _showBulkToggleActiveDialog(
+                selectedIds.cast<int>().toList(),
+                false,
+              ),
               visualDensity: VisualDensity.compact,
             ),
-             IconButton(
+            IconButton(
               icon: const Icon(Icons.visibility_outlined),
               tooltip: "Show",
-              onPressed: () => _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), true),
+              onPressed: () => _showBulkToggleActiveDialog(
+                selectedIds.cast<int>().toList(),
+                true,
+              ),
               visualDensity: VisualDensity.compact,
             ),
           ],
@@ -389,7 +375,8 @@ class _TypeDetailState extends State<TypeDetail> with MultiSelectMixin<CategoryM
             IconButton(
               icon: const Icon(Icons.delete_outline_rounded),
               tooltip: "Delete",
-              onPressed: () => _showBulkDeleteDialog(selectedIds.cast<int>().toList()),
+              onPressed: () =>
+                  _showBulkDeleteDialog(selectedIds.cast<int>().toList()),
               visualDensity: VisualDensity.compact,
             ),
           IconButton(
@@ -403,4 +390,3 @@ class _TypeDetailState extends State<TypeDetail> with MultiSelectMixin<CategoryM
     );
   }
 }
-

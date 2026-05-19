@@ -3,123 +3,11 @@ import 'package:fintracker/section_settings/type/type_controller.dart';
 import 'package:fintracker/section_settings/type/type_model.dart';
 import 'package:fintracker/section_settings/type/type_form.dart';
 import 'package:fintracker/section_settings/type/type_detail.dart';
-// category imports removed; balances are fetched via controller batching
+import 'package:fintracker/section_settings/type/type_card.dart';
 import 'package:fintracker/shared/settings/settings_controller.dart';
 import 'package:fintracker/section_auth/auth_controller.dart';
-import 'package:fintracker/shared/utils/utils.dart';
+import 'package:fintracker/shared/utils/dialogs.dart';
 import 'package:fintracker/shared/mixins/multi_select_mixin.dart';
-
-class TypeCard extends StatelessWidget {
-  final TypeModel type;
-  final double balance;
-  final VoidCallback onTap;
-  final VoidCallback onLongPress;
-  final bool isSelected;
-
-  const TypeCard({
-    super.key,
-    required this.type,
-    required this.balance,
-    required this.onTap,
-    required this.onLongPress,
-    this.isSelected = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(
-          color: isSelected
-              ? Theme.of(context).primaryColor
-              : Colors.grey.withValues(alpha: 0.1),
-          width: isSelected ? 2 : 1,
-        ),
-      ),
-      color: isSelected
-          ? Theme.of(context).primaryColor.withValues(alpha: 0.05)
-          : null,
-      child: InkWell(
-        onTap: onTap,
-        onLongPress: onLongPress,
-        borderRadius: BorderRadius.circular(10),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: Row(
-            children: [
-              if (isSelected)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Icon(
-                    Icons.check_circle,
-                    color: Theme.of(context).primaryColor,
-                    size: 20,
-                  ),
-                ),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  Icons.style_outlined,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      type.name ?? "UNKNOWN",
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      (type.behaviour?.name ?? "general").toUpperCase(),
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.5),
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    CurrencyFormatter.format(balance),
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: balance >= -0.005
-                          ? AppColors.green
-                          : AppColors.red,
-                    ),
-                  ),
-                  if (type.isActive == false)
-                    const Icon(
-                      Icons.visibility_off_outlined,
-                      color: Colors.orange,
-                      size: 16,
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class TypeList extends StatefulWidget {
   final SettingsController settingsController;
@@ -162,8 +50,9 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
 
   void showDeleteDialog(TypeModel type) async {
     final canDelete = await controller.canDeleteType(type.id!);
-    final hasCascadePermission =
-        widget.authController.can(AppPermission.dbTypeDeleteWithCategories);
+    final hasCascadePermission = widget.authController.can(
+      AppPermission.dbTypeDeleteWithCategories,
+    );
 
     if (!mounted) return;
 
@@ -218,9 +107,9 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
                     Navigator.pop(dialogContext);
                   }
                   if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(e.toString())),
-                  );
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text(e.toString())));
                 }
               },
               child: Text(
@@ -243,8 +132,9 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
 
     // Update delete button visibility
     bool anyDeletable = false;
-    final hasCascade =
-        widget.authController.can(AppPermission.dbTypeDeleteWithCategories);
+    final hasCascade = widget.authController.can(
+      AppPermission.dbTypeDeleteWithCategories,
+    );
 
     for (var sid in selectedIds) {
       final canDelete = await controller.canDeleteType(sid);
@@ -262,118 +152,88 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
   }
 
   void _showBulkToggleActiveDialog(List<int> ids, bool targetState) {
-    showDialog(
+    showBulkOperationDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(targetState ? "Show Types" : "Hide Types"),
-        content: Text("Are you sure you want to ${targetState ? 'show' : 'hide'} ${ids.length} types?"),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text("Cancel"),
-          ),
-          TextButton(
-            onPressed: () async {
-              try {
-                await controller.toggleActive(ids, targetState);
-                if (dialogContext.mounted) {
-                  Navigator.pop(dialogContext);
-                }
-                clearSelection();
-                _dataFutureNotifier.value = _fetchTypesAndBalances();
-              } catch (e) {
-                if (dialogContext.mounted) {
-                  Navigator.pop(dialogContext);
-                }
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(e.toString())),
-                );
-              }
-            },
-            child: Text(targetState ? "Show" : "Hide"),
-          ),
-        ],
-      ),
+      title: targetState ? "Show Types" : "Hide Types",
+      message:
+          "Are you sure you want to ${targetState ? 'show' : 'hide'} ${ids.length} types?",
+      confirmLabel: targetState ? "Show" : "Hide",
+      onConfirm: (dialogContext) async {
+        try {
+          await controller.toggleActive(ids, targetState);
+          if (dialogContext.mounted) {
+            Navigator.pop(dialogContext);
+          }
+          clearSelection();
+          _dataFutureNotifier.value = _fetchTypesAndBalances();
+        } catch (e) {
+          if (dialogContext.mounted) {
+            Navigator.pop(dialogContext);
+          }
+          if (!mounted) return;
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(e.toString())));
+        }
+      },
     );
   }
 
   void _showBulkDeleteDialog(List<int> typeIds) {
-    showDialog(
+    showBulkOperationDialog(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text("Bulk Delete Types"),
-          content: Text(
-            "Are you sure you want to delete ${typeIds.length} selected types?",
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text("Cancel"),
-            ),
-            TextButton(
-              onPressed: () async {
-                int deleted = 0;
-                int failed = 0;
-                final hasCascade =
-                    widget.authController.can(AppPermission.dbTypeDeleteWithCategories);
-
-                try {
-                  for (var id in typeIds) {
-                    final canDelete = await controller.canDeleteType(id);
-                    if (canDelete) {
-                      await controller.deleteType(id);
-                      deleted++;
-                    } else if (hasCascade) {
-                      await controller.deleteTypeWithCategories(id);
-                      deleted++;
-                    } else {
-                      failed++;
-                    }
-                  }
-                } catch (e) {
-                  if (dialogContext.mounted) {
-                    Navigator.pop(dialogContext);
-                  }
-                  clearSelection();
-                  _dataFutureNotifier.value = _fetchTypesAndBalances();
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(e.toString())),
-                  );
-                  return;
-                }
-
-                if (dialogContext.mounted) {
-                  Navigator.pop(dialogContext);
-                }
-                clearSelection();
-                _dataFutureNotifier.value = _fetchTypesAndBalances();
-
-                if (failed > 0) {
-                  if (!mounted) return;
-                  showDialog(
-                    context: context,
-                    builder: (innerContext) => AlertDialog(
-                      title: const Text("Bulk Delete Result"),
-                      content: Text(
-                        "Successfully deleted $deleted types.\nFailed to delete $failed types because they have categories and you don't have cascade delete permission.",
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(innerContext),
-                          child: const Text("OK"),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-              },
-              child: const Text("Delete"),
-            ),
-          ],
+      title: "Bulk Delete Types",
+      message:
+          "Are you sure you want to delete ${typeIds.length} selected types?",
+      confirmLabel: "Delete",
+      destructive: true,
+      onConfirm: (dialogContext) async {
+        int deleted = 0;
+        int failed = 0;
+        final hasCascade = widget.authController.can(
+          AppPermission.dbTypeDeleteWithCategories,
         );
+
+        try {
+          for (var id in typeIds) {
+            final canDelete = await controller.canDeleteType(id);
+            if (canDelete) {
+              await controller.deleteType(id);
+              deleted++;
+            } else if (hasCascade) {
+              await controller.deleteTypeWithCategories(id);
+              deleted++;
+            } else {
+              failed++;
+            }
+          }
+        } catch (e) {
+          if (dialogContext.mounted) {
+            Navigator.pop(dialogContext);
+          }
+          clearSelection();
+          _dataFutureNotifier.value = _fetchTypesAndBalances();
+          if (!mounted) return;
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(e.toString())));
+          return;
+        }
+
+        if (dialogContext.mounted) {
+          Navigator.pop(dialogContext);
+        }
+        clearSelection();
+        _dataFutureNotifier.value = _fetchTypesAndBalances();
+
+        if (failed > 0 && mounted) {
+          showInfoDialog(
+            context: context,
+            title: "Bulk Delete Result",
+            message:
+                "Successfully deleted $deleted types.\nFailed to delete $failed types because they have categories and you don't have cascade delete permission.",
+          );
+        }
       },
     );
   }
@@ -383,16 +243,8 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
       getActiveOnly: !widget.settingsController.showHiddenItems,
     );
 
-    final balancesFutures = types
-        .map((t) => controller.getBalanceByTypeId(t.id!))
-        .toList();
-    final balancesList = await Future.wait(balancesFutures);
-
-    final Map<int, double> balances = {};
-    for (var i = 0; i < types.length; i++) {
-      final id = types[i].id!;
-      balances[id] = balancesList[i];
-    }
+    final typeIds = types.map((t) => t.id!).toList();
+    final balances = await controller.getBalancesForTypes(typeIds);
 
     return {'types': types, 'balances': balances};
   }
@@ -404,10 +256,9 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
         title: isSelectionActive
             ? Text(
                 "${selectedIds.length} selected",
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
               )
             : Text(
                 'Category Types',
@@ -417,19 +268,28 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
               ),
         actions: isSelectionActive
             ? [
-                if (widget.authController.can(AppPermission.dbTypeToggleActive)) ...[
+                if (widget.authController.can(
+                  AppPermission.dbTypeToggleActive,
+                )) ...[
                   IconButton(
                     icon: const Icon(Icons.visibility_off_outlined),
                     tooltip: "Hide",
-                    onPressed: () => _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), false),
+                    onPressed: () => _showBulkToggleActiveDialog(
+                      selectedIds.cast<int>().toList(),
+                      false,
+                    ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.visibility_outlined),
                     tooltip: "Show",
-                    onPressed: () => _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), true),
+                    onPressed: () => _showBulkToggleActiveDialog(
+                      selectedIds.cast<int>().toList(),
+                      true,
+                    ),
                   ),
                 ],
-                if (widget.authController.can(AppPermission.dbTypeDelete) && _canDeleteSelection)
+                if (widget.authController.can(AppPermission.dbTypeDelete) &&
+                    _canDeleteSelection)
                   IconButton(
                     icon: const Icon(Icons.delete),
                     onPressed: () =>
@@ -472,23 +332,26 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
                 itemBuilder: (itemContext, index) {
                   final type = types[index];
                   final balance = balances[type.id] ?? 0.0;
-                  final canMultiSelect =
-                      widget.authController.can(AppPermission.dbTypeToggleActive);
+                  final canMultiSelect = widget.authController.can(
+                    AppPermission.dbTypeToggleActive,
+                  );
                   final isSelected = selectedIds.contains(type.id);
-                  final canEdit =
-                      widget.authController.can(AppPermission.dbTypeUpdate);
-                  final canToggleActive =
-                      widget.authController.can(AppPermission.dbTypeToggleActive);
+                  final canEdit = widget.authController.can(
+                    AppPermission.dbTypeUpdate,
+                  );
+                  final canToggleActive = widget.authController.can(
+                    AppPermission.dbTypeToggleActive,
+                  );
 
                   return Dismissible(
                     key: ValueKey(type.id),
                     direction: (canEdit && canToggleActive)
                         ? DismissDirection.horizontal
                         : canEdit
-                            ? DismissDirection.startToEnd
-                            : canToggleActive
-                                ? DismissDirection.endToStart
-                                : DismissDirection.none,
+                        ? DismissDirection.startToEnd
+                        : canToggleActive
+                        ? DismissDirection.endToStart
+                        : DismissDirection.none,
                     background: Container(
                       margin: const EdgeInsets.symmetric(
                         horizontal: 5,
@@ -542,9 +405,9 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
                           return true;
                         } catch (e) {
                           if (!context.mounted) return false;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(e.toString())),
-                          );
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(SnackBar(content: Text(e.toString())));
                           return false;
                         }
                       }
@@ -587,9 +450,8 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
           final result = await Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => TypeForm(
-                authController: widget.authController,
-              ),
+              builder: (context) =>
+                  TypeForm(authController: widget.authController),
             ),
           );
           if (result != null) {
@@ -601,4 +463,3 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
     );
   }
 }
-

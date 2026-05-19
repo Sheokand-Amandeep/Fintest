@@ -8,6 +8,7 @@ import 'package:fintracker/shared/widgets/searchable_selector.dart';
 import 'package:fintracker/section_auth/auth_controller.dart';
 import 'package:fintracker/section_settings/type/type_form.dart';
 import 'package:fintracker/shared/widgets/base_form_layout.dart';
+import 'package:fintracker/shared/utils/utils.dart';
 
 class CategoryForm extends StatefulWidget {
   final CategoryModel? category;
@@ -39,7 +40,6 @@ class _CategoryFormState extends State<CategoryForm> {
 
   final FocusNode nameFocus = FocusNode();
   final FocusNode typeFocus = FocusNode();
-  final FocusNode valueFocus = FocusNode();
   final FocusNode descFocus = FocusNode();
 
   // For tracking changes
@@ -210,9 +210,8 @@ class _CategoryFormState extends State<CategoryForm> {
               final result = await Navigator.push<dynamic>(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => TypeForm(
-                    authController: widget.authController,
-                  ),
+                  builder: (context) =>
+                      TypeForm(authController: widget.authController),
                 ),
               );
 
@@ -238,81 +237,81 @@ class _CategoryFormState extends State<CategoryForm> {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
       valueListenable: _uiRefresh,
-      builder:
-          (context, _, _) => BaseFormLayout(
-            title: isEditing ? "Edit Category" : "Add Category",
-            saveButtonText: isEditing ? "Update Category" : "Create Category",
-            onSave: (nameExists || selectedType == null) ? null : saveCategory,
-            isDirty: _isDirty(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: nameController,
-                  focusNode: nameFocus,
-                  textInputAction: TextInputAction.next,
-                  onSubmitted: (_) {
-                    _jumpToNextEmptyField();
-                  },
-                  onChanged: (value) {
-                    if (_debounce?.isActive ?? false) _debounce!.cancel();
-                    _debounce = Timer(const Duration(milliseconds: 400), () async {
-                      String name = capitalize(value.trim());
-                      if (name.isEmpty) {
-                        if (!mounted) return;
-                        nameExists = false;
-                        _uiRefresh.value++;
-                        return;
-                      }
-                      bool exists = await controller.categoryExists(
-                        name,
-                        excludeId: widget.category?.id,
-                      );
-                      if (!mounted) return;
-                      nameExists = exists;
-                      _uiRefresh.value++;
-                    });
-                  },
-                  decoration: InputDecoration(
-                    labelText: "Category Name",
-                    hintText: "e.g. Salary, Groceries",
-                    errorText: nameExists ? "Category already exists" : null,
-                    prefixIcon: const Icon(Icons.label_outline),
-                  ),
-                  style: const TextStyle(fontFamily: 'Outfit'),
-                  autofocus: true,
-                ),
-                const SizedBox(height: 20),
-                _buildFieldSelector(
-                  label: "Category Type",
-                  value: selectedType?.name ?? "Select Type",
-                  icon: Icons.category_outlined,
-                  onTap: _showTypeSelector,
-                ),
-                const SizedBox(height: 20),
-                TextField(
-                  controller: descriptionController,
-                  focusNode: descFocus,
-                  maxLines: 3,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) {
-                    if (!nameExists &&
-                        selectedType != null &&
-                        nameController.text.trim().isNotEmpty) {
-                      saveCategory();
-                    }
-                  },
-                  decoration: const InputDecoration(
-                    labelText: "Description (Optional)",
-                    hintText: "Add some notes about this category...",
-                    prefixIcon: Icon(Icons.description_outlined),
-                    alignLabelWithHint: true,
-                  ),
-                  style: const TextStyle(fontFamily: 'Outfit'),
-                ),
-              ],
+      builder: (context, _, _) => BaseFormLayout(
+        title: isEditing ? "Edit Category" : "Add Category",
+        saveButtonText: isEditing ? "Update Category" : "Create Category",
+        onSave: (nameExists || selectedType == null) ? null : saveCategory,
+        isDirty: _isDirty(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: nameController,
+              focusNode: nameFocus,
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) {
+                _jumpToNextEmptyField();
+              },
+              onChanged: (value) {
+                if (_debounce?.isActive ?? false) _debounce!.cancel();
+                _debounce = Timer(const Duration(milliseconds: 400), () async {
+                  String name = capitalize(value.trim());
+                  if (name.isEmpty) {
+                    if (!mounted) return;
+                    nameExists = false;
+                    _uiRefresh.value++;
+                    return;
+                  }
+                  bool exists = await controller.categoryExists(
+                    name,
+                    excludeId: widget.category?.id,
+                  );
+                  if (!mounted) return;
+                  nameExists = exists;
+                  _uiRefresh.value++;
+                });
+              },
+              decoration: InputDecoration(
+                labelText: "Category Name",
+                hintText: "e.g. Salary, Groceries",
+                errorText: nameExists ? "Category already exists" : null,
+                prefixIcon: const Icon(Icons.label_outline),
+              ),
+              style: const TextStyle(fontFamily: 'Outfit'),
+              autofocus: true,
             ),
-          ),
+            const SizedBox(height: 20),
+            _buildFieldSelector(
+              label: "Category Type",
+              value: selectedType?.name ?? "Select Type",
+              icon: Icons.category_outlined,
+              onTap: _showTypeSelector,
+              focusNode: typeFocus,
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: descriptionController,
+              focusNode: descFocus,
+              maxLines: 3,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) {
+                if (!nameExists &&
+                    selectedType != null &&
+                    nameController.text.trim().isNotEmpty) {
+                  saveCategory();
+                }
+              },
+              decoration: const InputDecoration(
+                labelText: "Description (Optional)",
+                hintText: "Add some notes about this category...",
+                prefixIcon: Icon(Icons.description_outlined),
+                alignLabelWithHint: true,
+              ),
+              style: const TextStyle(fontFamily: 'Outfit'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -323,10 +322,8 @@ class _CategoryFormState extends State<CategoryForm> {
     descriptionController.dispose();
     nameFocus.dispose();
     typeFocus.dispose();
-    valueFocus.dispose();
     descFocus.dispose();
     _uiRefresh.dispose();
     super.dispose();
   }
 }
-

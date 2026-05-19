@@ -1,5 +1,5 @@
 /// Defines the accounting behaviour of a transaction type.
-/// 
+///
 /// - [general]: Standard account (e.g., Cash, Bank). Positive balance means money is available.
 /// - [creditor]: Income account. Positive balance means money received.
 /// - [debtor]: Expense account. Positive balance means money spent (flipped sign in calculations).
@@ -42,7 +42,7 @@ class TypeModel {
   }
 
   /// Creates a [TypeModel] instance from a database [Map].
-  /// 
+  ///
   /// Handles potential field name aliases used in JOIN queries (e.g., 'typeTableId').
   factory TypeModel.fromMap(Map<String, dynamic> map) {
     return TypeModel(
@@ -50,7 +50,9 @@ class TypeModel {
       name: map['behaviourName'] ?? map['name'],
       behaviour: map['behaviour'] != null
           ? TypeBehaviour.values.firstWhere(
-              (e) => e.name.toLowerCase() == map['behaviour'].toString().toLowerCase(),
+              (e) =>
+                  e.name.toLowerCase() ==
+                  map['behaviour'].toString().toLowerCase(),
               orElse: () => TypeBehaviour.general,
             )
           : null,
@@ -67,4 +69,3 @@ class TypeModel {
   @override
   int get hashCode => id.hashCode;
 }
-
