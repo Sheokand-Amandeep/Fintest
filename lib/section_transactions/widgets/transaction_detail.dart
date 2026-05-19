@@ -6,6 +6,7 @@ import 'package:fintracker/section_settings/type/type_model.dart';
 import 'package:fintracker/shared/settings/settings_controller.dart';
 import 'package:fintracker/shared/utils/utils.dart';
 import 'package:fintracker/section_auth/auth_controller.dart';
+import 'package:fintracker/section_transactions/logic/transaction_utils.dart';
 
 class TransactionDetailDialog extends StatelessWidget {
   final Map<String, dynamic> tx;
@@ -22,26 +23,7 @@ class TransactionDetailDialog extends StatelessWidget {
   });
 
   Color _getTransactionColor(Map<String, dynamic> tx) {
-    final fromBehaviour = tx['fromCategoryBehaviour'];
-    final fromIsMyAccount = tx['fromCategoryIsMyAccount'] == 1;
-    final toBehaviour = tx['toCategoryBehaviour'];
-    final toIsMyAccount = tx['toCategoryIsMyAccount'] == 1;
-
-    if (toBehaviour == 'Debtor') return Colors.red;
-    if (fromBehaviour == 'Creditor') return Colors.green;
-    if (fromBehaviour == 'General' &&
-        fromIsMyAccount &&
-        toBehaviour == 'General' &&
-        !toIsMyAccount) {
-      return Colors.red;
-    }
-    if (fromBehaviour == 'General' &&
-        !fromIsMyAccount &&
-        toBehaviour == 'General' &&
-        toIsMyAccount) {
-      return Colors.green;
-    }
-    return Colors.grey;
+    return TransactionUtils.getTransactionColor(tx) ?? Colors.grey;
   }
 
   Future<void> _navigateToCategory(BuildContext context, int categoryId) async {

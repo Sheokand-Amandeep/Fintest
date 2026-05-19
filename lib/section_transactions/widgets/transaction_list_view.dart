@@ -7,6 +7,7 @@ import 'package:fintracker/section_transactions/widgets/transaction_detail.dart'
 import 'package:fintracker/shared/settings/settings_controller.dart';
 import 'package:fintracker/section_auth/auth_controller.dart';
 import 'package:fintracker/shared/widgets/sticky_header_sliver_group.dart';
+import 'package:fintracker/section_transactions/logic/transaction_utils.dart';
 
 class TransactionListView extends StatefulWidget {
   final List<Map<String, dynamic>> transactions;
@@ -132,22 +133,7 @@ class _TransactionListViewState extends State<TransactionListView> {
   }
 
   String _getMonthYearKey(DateTime date) {
-    final months = [
-      "Jan",
-      "Feb",
-      "Mar",
-      "Apr",
-      "May",
-      "Jun",
-      "Jul",
-      "Aug",
-      "Sep",
-      "Oct",
-      "Nov",
-      "Dec",
-    ];
-    final yearShort = (date.year % 100).toString().padLeft(2, '0');
-    return "${months[date.month - 1]} $yearShort";
+    return TransactionUtils.getMonthYearKey(date);
   }
 
   double _calculateNetChange(List<Map<String, dynamic>> txns) {
@@ -315,34 +301,7 @@ class TransactionListItem extends StatelessWidget {
   });
 
   Color? _getTransactionColor(Map<String, dynamic> tx) {
-    if (focusCategoryId != null) {
-      String? focusBehaviour;
-      bool isFrom = false;
-      bool isTo = false;
-      
-      if (tx['fromCategoryId'] == focusCategoryId) {
-        focusBehaviour = tx['fromCategoryBehaviour'];
-        isFrom = true;
-      }
-      if (tx['toCategoryId'] == focusCategoryId) {
-        focusBehaviour = tx['toCategoryBehaviour'];
-        isTo = true;
-      }
-      
-      bool isRed = (focusBehaviour == 'debtor') || isFrom;
-      bool isGreen = (focusBehaviour == 'creditor') || isTo;
-      
-      if (isRed && !isGreen) return AppColors.red;
-      if (isGreen && !isRed) return AppColors.green;
-      return null;
-    } else {
-      bool isRed = (tx['toCategoryBehaviour'] == 'debtor') || (tx['fromCategoryIsMyAccount'] == 1);
-      bool isGreen = (tx['fromCategoryBehaviour'] == 'creditor') || (tx['toCategoryIsMyAccount'] == 1);
-      
-      if (isRed && !isGreen) return AppColors.red;
-      if (isGreen && !isRed) return AppColors.green;
-      return null;
-    }
+    return TransactionUtils.getTransactionColor(tx, focusCategoryId: focusCategoryId);
   }
 
   String _getTransactionTitle(Map<String, dynamic> tx) {

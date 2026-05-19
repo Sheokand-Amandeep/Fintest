@@ -9,6 +9,7 @@ import 'package:fintracker/shared/widgets/searchable_selector.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fintracker/shared/utils/utils.dart';
 import 'package:fintracker/section_auth/auth_controller.dart';
+import 'package:fintracker/section_transactions/logic/transaction_utils.dart';
 
 class TransactionForm extends StatefulWidget {
   final TransactionModel? transaction;
@@ -911,21 +912,7 @@ class _TransactionFormState extends State<TransactionForm> {
   }
 
   String _getMonth(int month) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return months[month - 1];
+    return TransactionUtils.getMonthName(month);
   }
 
   @override

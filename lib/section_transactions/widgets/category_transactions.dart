@@ -6,6 +6,7 @@ import 'package:fintracker/section_transactions/logic/transactions_controller.da
 import 'package:fintracker/section_transactions/widgets/transaction_list_view.dart';
 import 'package:fintracker/shared/settings/settings_controller.dart';
 import 'package:fintracker/section_auth/auth_controller.dart';
+import 'package:fintracker/section_transactions/widgets/transaction_bulk_actions.dart';
 import 'package:fintracker/shared/mixins/multi_select_mixin.dart';
 
 class CategoryTransactions extends StatefulWidget {
@@ -56,33 +57,16 @@ class _CategoryTransactionsState extends State<CategoryTransactions> with MultiS
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: isSelectionActive
-          ? AppBar(
-              title: Text("${selectedIds.length} selected"),
-              actions: [
-                if (widget.authController.can(AppPermission.dbTransactionToggleActive)) ...[
-                  IconButton(
-                    icon: const Icon(Icons.visibility_off_outlined),
-                    tooltip: "Hide",
-                    onPressed: () => _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), false),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.visibility_outlined),
-                    tooltip: "Show",
-                    onPressed: () => _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), true),
-                  ),
-                ],
-                if (widget.authController.can(AppPermission.dbTransactionDelete))
-                  IconButton(
-                    icon: const Icon(Icons.delete),
-                    onPressed: () => _showBulkDeleteDialog(
-                      selectedIds.cast<int>().toList(),
-                    ),
-                  ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => setState(clearSelection),
-                ),
-              ],
+          ? TransactionBulkActions.buildAppBar(
+              context: context,
+              selectedIds: selectedIds.cast<int>().toSet(),
+              authController: widget.authController,
+              transactionController: controller,
+              onClearSelection: () => setState(clearSelection),
+              onSuccess: () {
+                clearSelection();
+                _transactionsFutureNotifier.value = _loadTransactions();
+              },
             )
           : AppBar(
               title: Text(
@@ -132,60 +116,6 @@ class _CategoryTransactionsState extends State<CategoryTransactions> with MultiS
             },
           );
         },
-      ),
-    );
-  }
-
-  void _showBulkDeleteDialog(List<int> ids) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text("Delete Transactions"),
-        content: Text("Are you sure you want to delete ${ids.length} transactions?"),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text("Cancel"),
-          ),
-          TextButton(
-            onPressed: () async {
-              for (var id in ids) {
-                await controller.deleteTransaction(id);
-              }
-              if (!dialogContext.mounted) return;
-              Navigator.pop(dialogContext);
-              clearSelection();
-              _transactionsFutureNotifier.value = _loadTransactions();
-            },
-            child: const Text("Delete"),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showBulkToggleActiveDialog(List<int> ids, bool targetState) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(targetState ? "Show Transactions" : "Hide Transactions"),
-        content: Text("Are you sure you want to ${targetState ? 'show' : 'hide'} ${ids.length} transactions?"),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text("Cancel"),
-          ),
-          TextButton(
-            onPressed: () async {
-              await controller.toggleActive(ids, targetState);
-              if (!dialogContext.mounted) return;
-              Navigator.pop(dialogContext);
-              clearSelection();
-              _transactionsFutureNotifier.value = _loadTransactions();
-            },
-            child: Text(targetState ? "Show" : "Hide"),
-          ),
-        ],
       ),
     );
   }
