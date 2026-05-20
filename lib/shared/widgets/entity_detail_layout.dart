@@ -8,7 +8,7 @@ class QuickStatData {
   final VoidCallback? onTap;
   final String? note;
 
-  QuickStatData({
+  const QuickStatData({
     required this.icon,
     required this.label,
     required this.value,
@@ -19,6 +19,12 @@ class QuickStatData {
 }
 
 class EntityDetailLayout extends StatelessWidget {
+  static const double _cardRadius = 24;
+  static const double _descriptionRadius = 16;
+  static const EdgeInsets _horizontalPadding = EdgeInsets.symmetric(
+    horizontal: 16,
+  );
+
   final String title;
   final List<QuickStatData> stats;
   final String? description;
@@ -97,7 +103,7 @@ class EntityDetailLayout extends StatelessWidget {
         ),
       );
     }
-    
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
       child: content,
@@ -113,15 +119,15 @@ class EntityDetailLayout extends StatelessWidget {
         SliverAppBar(
           title: Text(
             title,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
           ),
           elevation: 0,
         ),
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: _horizontalPadding,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -131,7 +137,7 @@ class EntityDetailLayout extends StatelessWidget {
                     elevation: 8,
                     shadowColor: Colors.black12,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(_cardRadius),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(12),
@@ -148,7 +154,9 @@ class EntityDetailLayout extends StatelessWidget {
                               Container(
                                 width: 1,
                                 height: 30,
-                                color: colorScheme.onSurface.withValues(alpha: 0.1),
+                                color: colorScheme.onSurface.withValues(
+                                  alpha: 0.1,
+                                ),
                               ),
                             );
                           }
@@ -166,19 +174,24 @@ class EntityDetailLayout extends StatelessWidget {
                       width: double.infinity,
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(16),
+                        color: colorScheme.surfaceContainerHighest.withValues(
+                          alpha: 0.3,
+                        ),
+                        borderRadius: BorderRadius.circular(_descriptionRadius),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             "DESCRIPTION",
-                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: colorScheme.onSurface.withValues(alpha: 0.5),
-                              letterSpacing: 1,
-                            ),
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: colorScheme.onSurface.withValues(
+                                    alpha: 0.5,
+                                  ),
+                                  letterSpacing: 1,
+                                ),
                           ),
                           const SizedBox(height: 8),
                           Text(
@@ -196,33 +209,31 @@ class EntityDetailLayout extends StatelessWidget {
           ),
         ),
         SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 32, 20, 16),
-              child: listHeader ?? Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      listTitle.toUpperCase(),
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurface
-                                .withValues(alpha: 0.6),
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.2,
-                          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 32, 20, 16),
+            child:
+                listHeader ??
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        listTitle.toUpperCase(),
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.6),
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
                     ),
-                  ),
-                  ...actionButtons,
-                ],
-              ),
-            ),
+                    ...actionButtons,
+                  ],
+                ),
           ),
+        ),
         sliverList,
-        if (bottomWidget != null)
-          SliverToBoxAdapter(
-            child: bottomWidget,
-          ),
+        if (bottomWidget != null) SliverToBoxAdapter(child: bottomWidget),
       ],
     );
   }

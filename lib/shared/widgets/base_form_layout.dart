@@ -1,10 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 class BaseFormLayout extends StatelessWidget {
+  static const EdgeInsets _pagePadding = EdgeInsets.fromLTRB(24, 24, 24, 120);
+  static const EdgeInsets _buttonPadding = EdgeInsets.only(
+    left: 24,
+    right: 24,
+    top: 8,
+  );
+
   final String title;
   final Widget child;
   final String saveButtonText;
-  final VoidCallback? onSave;
+  final FutureOr<void> Function()? onSave;
   final bool isDirty;
   final List<Widget>? actions;
 
@@ -49,7 +58,7 @@ class BaseFormLayout extends StatelessWidget {
     );
 
     if (result == 'save' && onSave != null) {
-      onSave!();
+      await onSave!();
       return false; // Result handled by onSave
     }
     return result == 'discard';
@@ -78,33 +87,30 @@ class BaseFormLayout extends StatelessWidget {
           elevation: 0,
           actions: actions,
         ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 120),
-          child: child,
-        ),
+        body: SingleChildScrollView(padding: _pagePadding, child: child),
         bottomNavigationBar: AnimatedPadding(
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOut,
           padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
+            left: _buttonPadding.left,
+            right: _buttonPadding.right,
             bottom: MediaQuery.of(context).viewInsets.bottom > 0
                 ? MediaQuery.of(context).viewInsets.bottom + 12
                 : 24,
-            top: 8,
+            top: _buttonPadding.top,
           ),
           child: SafeArea(
             top: false,
             child: ElevatedButton(
-              onPressed: onSave,
+              onPressed: onSave == null ? null : () => onSave!(),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size.fromHeight(50),
               ),
               child: Text(
                 saveButtonText,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
             ),
           ),

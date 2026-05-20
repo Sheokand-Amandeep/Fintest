@@ -1,13 +1,14 @@
 mixin MultiSelectMixin<T> {
-  late Set<dynamic> _selectedIds;
+  final Set<Object?> _selectedIds = <Object?>{};
+
   void initMultiSelect() {
-    _selectedIds = {};
+    _selectedIds.clear();
   }
 
-  Set<dynamic> get selectedIds => _selectedIds;
+  Set<Object?> get selectedIds => _selectedIds;
   bool get isSelectionActive => _selectedIds.isNotEmpty;
 
-  void toggleSelection(dynamic id) {
+  void toggleSelection(Object? id) {
     if (_selectedIds.contains(id)) {
       _selectedIds.remove(id);
     } else {
@@ -15,11 +16,11 @@ mixin MultiSelectMixin<T> {
     }
   }
 
-  void addToSelection(dynamic id) {
+  void addToSelection(Object? id) {
     _selectedIds.add(id);
   }
 
-  void removeFromSelection(dynamic id) {
+  void removeFromSelection(Object? id) {
     _selectedIds.remove(id);
   }
 
@@ -27,9 +28,11 @@ mixin MultiSelectMixin<T> {
     _selectedIds.clear();
   }
 
-  bool isSelected(dynamic id) => _selectedIds.contains(id);
+  bool isSelected(Object? id) => _selectedIds.contains(id);
 
-  List<T> getSelectedItems(List<T> allItems, dynamic Function(T) idExtractor) {
-    return allItems.where((item) => _selectedIds.contains(idExtractor(item))).toList();
+  List<T> getSelectedItems(List<T> allItems, Object? Function(T) idExtractor) {
+    return allItems
+        .where((item) => _selectedIds.contains(idExtractor(item)))
+        .toList();
   }
 }

@@ -97,7 +97,7 @@ class _CategoryListState extends State<CategoryList>
       AppPermission.dbCategoryDeleteWithTransactions,
     );
 
-    for (var sid in selectedIds) {
+    for (final sid in selectedIds.cast<int>()) {
       final canDelete = await controller.canDeleteCategory(sid);
       if (canDelete || hasCascade) {
         anyDeletable = true;
@@ -483,7 +483,6 @@ class _CategoryListState extends State<CategoryList>
                                       left: BorderSide(
                                         color: AppStyles.getTypeColor(
                                           type.behaviour,
-                                          isMyAccount: type.isMyAccount == true,
                                         ),
                                         width: 4,
                                       ),
@@ -504,8 +503,6 @@ class _CategoryListState extends State<CategoryList>
                                             size: 16,
                                             color: AppStyles.getTypeColor(
                                               type.behaviour,
-                                              isMyAccount:
-                                                  type.isMyAccount == true,
                                             ),
                                           ),
                                           const SizedBox(width: 8),
@@ -542,8 +539,6 @@ class _CategoryListState extends State<CategoryList>
                                             final behaviorColor =
                                                 AppStyles.getTypeColor(
                                                   type.behaviour,
-                                                  isMyAccount:
-                                                      type.isMyAccount == true,
                                                 );
                                             return Text(
                                               "TOTAL: ${CurrencyFormatter.format(visibleTotal)}",

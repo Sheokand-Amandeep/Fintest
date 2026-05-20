@@ -20,10 +20,12 @@ Future<void> showBulkOperationDialog({
           child: Text(cancelLabel),
         ),
         TextButton(
-          onPressed: () => onConfirm(dialogContext),
+          onPressed: () async => onConfirm(dialogContext),
           child: Text(
             confirmLabel,
-            style: destructive ? const TextStyle(color: Colors.red) : null,
+            style: destructive
+                ? TextStyle(color: Theme.of(context).colorScheme.error)
+                : null,
           ),
         ),
       ],

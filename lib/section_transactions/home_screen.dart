@@ -35,10 +35,10 @@ class _HomeScreenState extends State<HomeScreen> {
   final ValueNotifier<DateTime?> endDate = ValueNotifier<DateTime?>(null);
   bool _isOpeningShortcutTransaction = false;
 
-  List<Map<String, dynamic>> tabs = [
-    {"label": "Balance", "icon": Icons.account_balance_wallet_outlined},
-    {"label": "PNL", "icon": Icons.analytics_outlined},
-    {"label": "Transactions", "icon": Icons.list_rounded},
+  final List<NavTab> tabs = [
+    const NavTab(label: "Balance", icon: Icons.account_balance_wallet_outlined),
+    const NavTab(label: "PNL", icon: Icons.analytics_outlined),
+    const NavTab(label: "Transactions", icon: Icons.list_rounded),
   ];
 
   @override
@@ -78,7 +78,9 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!widget.authController.can(AppPermission.dbTransactionSave)) {
         _isOpeningShortcutTransaction = false;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("You don't have permission to add transactions")),
+          const SnackBar(
+            content: Text("You don't have permission to add transactions"),
+          ),
         );
         return;
       }
@@ -100,7 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> saveTabOrder() async {
     final prefs = await SharedPreferences.getInstance();
 
-    List<String> order = tabs.map((tab) => tab['label'] as String).toList();
+    final order = tabs.map((tab) => tab.label).toList();
 
     prefs.setStringList("tab_order", order);
   }
@@ -111,11 +113,12 @@ class _HomeScreenState extends State<HomeScreen> {
     List<String>? savedOrder = prefs.getStringList("tab_order");
 
     if (savedOrder != null) {
-      tabs.sort(
-        (a, b) => savedOrder
-            .indexOf(a['label'])
-            .compareTo(savedOrder.indexOf(b['label'])),
-      );
+      int orderOf(NavTab tab) {
+        final index = savedOrder.indexOf(tab.label);
+        return index == -1 ? tabs.length : index;
+      }
+
+      tabs.sort((a, b) => orderOf(a).compareTo(orderOf(b)));
     }
 
     String? savedTab = prefs.getString("last_active_tab");
@@ -271,7 +274,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     activeTab: currentActiveTab,
                     tabs: tabs,
                     onTap: (index) {
-                      activeTab.value = tabs[index]['label'];
+                      activeTab.value = tabs[index].label;
                       saveCurrentTab();
                     },
                     onReorder: reorderTabs,
@@ -293,4 +296,3 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 }
-

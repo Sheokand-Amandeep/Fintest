@@ -8,6 +8,10 @@ import 'package:fintracker/section_profile/user_profile_screen.dart';
 import 'package:fintracker/section_profile/app_notes_screen.dart';
 
 class MenuSidebar extends StatelessWidget {
+  static const String _appName = 'Fintracker App';
+  static const String _appVersion = 'v1.0.0';
+  static const double _maxDrawerWidth = 360;
+
   final ThemeController themeController;
   final SettingsController settingsController;
   final AuthController authController;
@@ -23,8 +27,13 @@ class MenuSidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
+    final drawerWidth = (MediaQuery.of(context).size.width * 0.8).clamp(
+      280.0,
+      _maxDrawerWidth,
+    );
+
     return Drawer(
-      width: MediaQuery.of(context).size.width * 0.8,
+      width: drawerWidth,
       child: Container(
         decoration: BoxDecoration(
           color: Theme.of(context).scaffoldBackgroundColor,
@@ -92,9 +101,8 @@ class MenuSidebar extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => UserProfileScreen(
-                            authController: authController,
-                          ),
+                          builder: (context) =>
+                              UserProfileScreen(authController: authController),
                         ),
                       );
                     },
@@ -117,7 +125,9 @@ class MenuSidebar extends StatelessWidget {
                       child: Divider(height: 16),
                     ),
                   ],
-                  if (authController.can(AppPermission.getShowInactiveRecords) ||
+                  if (authController.can(
+                        AppPermission.getShowInactiveRecords,
+                      ) ||
                       authController.can(AppPermission.pageAppNotes))
                     _buildHeader("Preferences"),
                   if (authController.can(AppPermission.getShowInactiveRecords))
@@ -178,15 +188,14 @@ class MenuSidebar extends StatelessWidget {
                         Navigator.pop(context);
                         scaffoldMessenger.showSnackBar(
                           const SnackBar(
-                              content: Text('Exporting database...')),
+                            content: Text('Exporting database...'),
+                          ),
                         );
-                        try {
-                          await ExcelService.exportToExcel();
-                        } catch (e) {
-                          scaffoldMessenger.showSnackBar(
-                            SnackBar(content: Text('Export failed: $e')),
-                          );
-                        }
+                        await _runDatabaseTransfer(
+                          scaffoldMessenger,
+                          ExcelService.exportToExcel,
+                          failurePrefix: 'Export failed',
+                        );
                       },
                     ),
                   if (authController.can(AppPermission.getImportFromExcel))
@@ -197,18 +206,12 @@ class MenuSidebar extends StatelessWidget {
                       onTap: () async {
                         final scaffoldMessenger = ScaffoldMessenger.of(context);
                         Navigator.pop(context);
-                        try {
-                          await ExcelService.importFromExcel();
-                          scaffoldMessenger.showSnackBar(
-                            const SnackBar(
-                              content: Text('Import completed successfully.'),
-                            ),
-                          );
-                        } catch (e) {
-                          scaffoldMessenger.showSnackBar(
-                            SnackBar(content: Text('Import failed: $e')),
-                          );
-                        }
+                        await _runDatabaseTransfer(
+                          scaffoldMessenger,
+                          ExcelService.importFromExcel,
+                          successMessage: 'Import completed successfully.',
+                          failurePrefix: 'Import failed',
+                        );
                       },
                     ),
                 ],
@@ -221,7 +224,7 @@ class MenuSidebar extends StatelessWidget {
                   const Divider(),
                   const SizedBox(height: 16),
                   Text(
-                    "Fintracker App",
+                    _appName,
                     style: TextStyle(
                       fontFamily: 'Outfit',
                       fontSize: 14,
@@ -231,7 +234,7 @@ class MenuSidebar extends StatelessWidget {
                   ),
 
                   Text(
-                    "v1.0.0",
+                    _appVersion,
                     style: TextStyle(
                       fontFamily: 'Outfit',
                       fontSize: 12,
@@ -404,12 +407,30 @@ class MenuSidebar extends StatelessWidget {
               size: 20,
             )
           : null,
-      onTap: () {
-        themeController.setTheme(mode);
-        Navigator.pop(context);
+      onTap: () async {
+        await themeController.setTheme(mode);
+        if (context.mounted) {
+          Navigator.pop(context);
+        }
       },
     );
   }
+
+  Future<void> _runDatabaseTransfer(
+    ScaffoldMessengerState scaffoldMessenger,
+    Future<void> Function() action, {
+    String? successMessage,
+    required String failurePrefix,
+  }) async {
+    try {
+      await action();
+      if (successMessage != null) {
+        scaffoldMessenger.showSnackBar(SnackBar(content: Text(successMessage)));
+      }
+    } catch (e) {
+      scaffoldMessenger.showSnackBar(
+        SnackBar(content: Text('$failurePrefix: $e')),
+      );
+    }
+  }
 }
-
-

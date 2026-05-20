@@ -136,7 +136,7 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
       AppPermission.dbTypeDeleteWithCategories,
     );
 
-    for (var sid in selectedIds) {
+    for (final sid in selectedIds.cast<int>()) {
       final canDelete = await controller.canDeleteType(sid);
       if (canDelete || hasCascade) {
         anyDeletable = true;

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 class StickyHeaderSliverGroup extends StatelessWidget {
+  static const double defaultHeight = 43.0;
+
   final Widget header;
   final List<Widget> slivers;
   final bool pinned;
@@ -11,7 +13,7 @@ class StickyHeaderSliverGroup extends StatelessWidget {
     required this.header,
     required this.slivers,
     this.pinned = true,
-    this.height = 43.0,
+    this.height = defaultHeight,
   });
 
   @override

@@ -7,11 +7,11 @@ class SearchableSelector<T> extends StatefulWidget {
   final String Function(T) itemTitle;
   final Widget? Function(T)? itemSubtitle;
   final Widget? Function(T)? itemLeading;
-  final bool isSelected;
   final bool Function(T) isItemSelected;
   final ValueChanged<T> onItemSelected;
   final String? addNewLabel;
   final VoidCallback? onAddNew;
+  final ScrollController? scrollController;
 
   const SearchableSelector({
     super.key,
@@ -25,7 +25,7 @@ class SearchableSelector<T> extends StatefulWidget {
     required this.onItemSelected,
     this.addNewLabel,
     this.onAddNew,
-    this.isSelected = false,
+    this.scrollController,
   });
 
   @override
@@ -70,6 +70,7 @@ class SearchableSelector<T> extends StatefulWidget {
             Navigator.pop(context);
             onAddNew?.call();
           },
+          scrollController: scrollController,
         ),
       ),
     );
@@ -79,20 +80,43 @@ class SearchableSelector<T> extends StatefulWidget {
 class _SearchableSelectorState<T> extends State<SearchableSelector<T>> {
   late TextEditingController _searchController;
   late ValueNotifier<List<T>> _filteredNotifier;
+  late List<_SearchableItem<T>> _searchableItems;
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController();
+    _searchableItems = _buildSearchableItems(widget.items);
     _filteredNotifier = ValueNotifier<List<T>>(widget.items);
     _searchController.addListener(_filterItems);
   }
 
+  @override
+  void didUpdateWidget(covariant SearchableSelector<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.items != widget.items ||
+        oldWidget.itemTitle != widget.itemTitle) {
+      _searchableItems = _buildSearchableItems(widget.items);
+      _filterItems();
+    }
+  }
+
+  List<_SearchableItem<T>> _buildSearchableItems(List<T> items) {
+    return [
+      for (final item in items)
+        _SearchableItem(
+          item: item,
+          normalizedTitle: widget.itemTitle(item).toLowerCase(),
+        ),
+    ];
+  }
+
   void _filterItems() {
     final query = _searchController.text.toLowerCase();
-    _filteredNotifier.value = widget.items.where((item) {
-      return widget.itemTitle(item).toLowerCase().contains(query);
-    }).toList();
+    _filteredNotifier.value = [
+      for (final item in _searchableItems)
+        if (item.normalizedTitle.contains(query)) item.item,
+    ];
   }
 
   @override
@@ -172,11 +196,13 @@ class _SearchableSelectorState<T> extends State<SearchableSelector<T>> {
               valueListenable: _filteredNotifier,
               builder: (context, filteredItems, _) {
                 return ListView.builder(
+                  controller: widget.scrollController,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   itemCount: filteredItems.length + 1,
                   itemBuilder: (context, index) {
                     if (index == filteredItems.length) {
-                      if (widget.onAddNew == null || widget.addNewLabel == null) {
+                      if (widget.onAddNew == null ||
+                          widget.addNewLabel == null) {
                         return const SizedBox.shrink();
                       }
                       // "Add New" item
@@ -264,4 +290,11 @@ class _SearchableSelectorState<T> extends State<SearchableSelector<T>> {
     _filteredNotifier.dispose();
     super.dispose();
   }
+}
+
+class _SearchableItem<T> {
+  final T item;
+  final String normalizedTitle;
+
+  const _SearchableItem({required this.item, required this.normalizedTitle});
 }

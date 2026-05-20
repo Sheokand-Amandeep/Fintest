@@ -5,6 +5,9 @@ import 'package:fintracker/section_auth/auth_controller.dart';
 import 'package:fintracker/shared/utils/utils.dart';
 
 class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
+  static const String pnlTab = 'PNL';
+  static const String balanceTab = 'Balance';
+
   final VoidCallback onMenuPressed;
   final SettingsController settingsController;
   final AuthController authController;
@@ -37,33 +40,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
       title: AnimatedBuilder(
         animation: settingsController,
         builder: (context, _) {
-          String displayTab = activeTab;
-
-          if (activeTab == 'PNL') {
-            final now = DateTime.now();
-            final pnlMonth = settingsController.pnlMonth;
-
-            final bool isCurrentMonth =
-                pnlMonth.month == now.month && pnlMonth.year == now.year;
-
-            if (!isCurrentMonth) {
-              final monthStr = monthNames[pnlMonth.month - 1];
-
-              if (pnlMonth.year != now.year) {
-                displayTab +=
-                    " ($monthStr ${pnlMonth.year.toString().substring(2)})";
-              } else {
-                displayTab += " ($monthStr)";
-              }
-            }
-          } else if (activeTab == 'Balance') {
-            final now = DateTime.now();
-            final balanceDate = settingsController.balanceDate;
-            if (!DateUtils.isSameDay(balanceDate, now)) {
-              displayTab =
-                  "${balanceDate.day} ${monthNames[balanceDate.month - 1]}";
-            }
-          }
+          final displayTab = _displayTitleForTab(activeTab);
 
           return Text(
             displayTab,
@@ -105,5 +82,30 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
-}
 
+  String _displayTitleForTab(String tab) {
+    final now = DateTime.now();
+
+    if (tab == pnlTab) {
+      final pnlMonth = settingsController.pnlMonth;
+      final isCurrentMonth =
+          pnlMonth.month == now.month && pnlMonth.year == now.year;
+      if (isCurrentMonth) return tab;
+
+      final monthStr = monthNames[pnlMonth.month - 1];
+      if (pnlMonth.year != now.year) {
+        return "$tab ($monthStr ${pnlMonth.year.toString().substring(2)})";
+      }
+      return "$tab ($monthStr)";
+    }
+
+    if (tab == balanceTab) {
+      final balanceDate = settingsController.balanceDate;
+      if (!DateUtils.isSameDay(balanceDate, now)) {
+        return "${balanceDate.day} ${monthNames[balanceDate.month - 1]}";
+      }
+    }
+
+    return tab;
+  }
+}

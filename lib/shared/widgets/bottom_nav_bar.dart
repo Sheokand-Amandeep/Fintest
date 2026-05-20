@@ -1,10 +1,20 @@
 import 'package:flutter/material.dart';
 
+class NavTab {
+  final String label;
+  final IconData icon;
+
+  const NavTab({required this.label, required this.icon});
+}
+
 class BottomNavBar extends StatelessWidget {
+  static const double _height = 75;
+  static const double _tabWidth = 120;
+
   final String activeTab;
-  final List<Map<String, dynamic>> tabs;
-  final Function(int) onTap;
-  final Function(int, int) onReorder;
+  final List<NavTab> tabs;
+  final ValueChanged<int> onTap;
+  final void Function(int oldIndex, int newIndex) onReorder;
 
   const BottomNavBar({
     super.key,
@@ -16,12 +26,13 @@ class BottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
     return Container(
-      height: 75,
+      height: _height,
       decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
+        color: theme.scaffoldBackgroundColor,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -39,14 +50,14 @@ class BottomNavBar extends StatelessWidget {
         },
         itemBuilder: (context, index) {
           final tab = tabs[index];
-          final isActive = activeTab == tab['label'];
+          final isActive = activeTab == tab.label;
 
           return GestureDetector(
-            key: ValueKey(tab['label']),
+            key: ValueKey(tab.label),
             onTap: () => onTap(index),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 300),
-              width: 120,
+              width: _tabWidth,
               margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
               decoration: BoxDecoration(
                 color: isActive
@@ -58,13 +69,15 @@ class BottomNavBar extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    tab['icon'],
+                    tab.icon,
                     size: 24,
                     color: isActive ? colorScheme.primary : Colors.grey[400],
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    tab['label'],
+                    tab.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: 'Outfit',
                       fontSize: 12,

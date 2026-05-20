@@ -26,10 +26,7 @@ class CategoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color color = AppStyles.getTypeColor(
-      category.type?.behaviour,
-      isMyAccount: category.type?.isMyAccount == true,
-    );
+    Color color = AppStyles.getTypeColor(category.type?.behaviour);
 
     // For Balance view (general behavior), use green for positive and red for negative
     if (category.type?.behaviour == TypeBehaviour.general) {
