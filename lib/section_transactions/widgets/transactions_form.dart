@@ -313,12 +313,18 @@ class _TransactionFormState extends State<TransactionForm> {
     if (!isTo && amount > 0.005) {
       if (!mounted) return;
 
-      final checkFutures = available.map((cat) async {
+      final accountCategoryIds = available
+          .where((cat) => cat.type?.isMyAccount == true && cat.id != null)
+          .map((cat) => cat.id!)
+          .toList();
+      final balances = await categoryController.getBalancesForCategories(
+        accountCategoryIds,
+        date: selectedDate,
+      );
+
+      available = available.where((cat) {
         if (cat.type?.isMyAccount == true) {
-          double bal = await categoryController.getBalanceByDate(
-            cat.id!,
-            selectedDate,
-          );
+          double bal = balances[cat.id] ?? 0.0;
           if (isEditing &&
               widget.transaction!.fromCategoryId == cat.id &&
               (widget.transaction!.date!.isBefore(selectedDate) ||
@@ -328,22 +334,24 @@ class _TransactionFormState extends State<TransactionForm> {
                   ))) {
             bal += widget.transaction!.amount!;
           }
-          return bal >= amount - 0.005 ? cat : null;
-        } else {
-          return cat;
+          return bal >= amount - 0.005;
         }
-      });
-      final checkedResults = await Future.wait(checkFutures);
-      available = checkedResults.whereType<CategoryModel>().toList();
+        return true;
+      }).toList();
     }
 
     // Reorder: Suggestions first, then others alphabetically
     final List<CategoryModel> sorted = [];
+    final availableById = {
+      for (final category in available)
+        if (category.id != null) category.id: category,
+    };
 
     // Add suggestions first
     for (var s in suggestions) {
-      if (available.any((c) => c.id == s.id)) {
-        sorted.add(available.firstWhere((c) => c.id == s.id));
+      final category = availableById[s.id];
+      if (category != null) {
+        sorted.add(category);
       }
     }
 
@@ -516,7 +524,6 @@ class _TransactionFormState extends State<TransactionForm> {
       );
     }
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -871,13 +878,14 @@ class _TransactionFormState extends State<TransactionForm> {
       onTap: () => _showCategorySelector(isTo: isTo),
       child: Column(
         children: [
-          if(cat?.name != null) Text(
-            isTo ? "To" : "From",
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: colorScheme.primary,
-              fontWeight: FontWeight.w500,
+          if (cat?.name != null)
+            Text(
+              isTo ? "To" : "From",
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: colorScheme.primary,
+                fontWeight: FontWeight.w500,
+              ),
             ),
-          ),
           const SizedBox(height: 4),
           Text(
             cat?.name ?? (isTo ? "Select To" : "Select From"),

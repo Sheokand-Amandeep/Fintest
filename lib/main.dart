@@ -6,7 +6,7 @@ import 'package:fintracker/shared/settings/settings_controller.dart';
 import 'package:fintracker/section_auth/auth_controller.dart';
 
 /// The entry point of the Fintracker application.
-/// 
+///
 /// This function initializes essential services and controllers before launching the app.
 void main() async {
   // Ensures Flutter bindings are initialized for asynchronous operations.
@@ -40,7 +40,7 @@ void main() async {
 }
 
 /// The root widget of the Fintracker application.
-/// 
+///
 /// It sets up the [MaterialApp] and integrates the [ThemeController] and [SettingsController]
 /// to handle dynamic theme changes and global settings.
 class MyApp extends StatefulWidget {
@@ -139,14 +139,18 @@ class _LockScreenState extends State<_LockScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              Icons.lock_rounded, 
-              size: 80, 
+              Icons.lock_rounded,
+              size: 80,
               color: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(height: 24),
             const Text(
               "App Locked",
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, fontFamily: 'Outfit'),
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                fontFamily: 'Outfit',
+              ),
             ),
             const SizedBox(height: 32),
             FilledButton.icon(
@@ -160,4 +164,3 @@ class _LockScreenState extends State<_LockScreen> {
     );
   }
 }
-

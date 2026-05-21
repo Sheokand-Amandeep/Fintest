@@ -262,6 +262,18 @@ class TransactionController {
     return await db.delete(_table, where: 'id = ?', whereArgs: [id]);
   }
 
+  /// Deletes multiple transactions in a single database operation.
+  Future<int> deleteTransactions(List<int> ids) async {
+    if (ids.isEmpty) return 0;
+    final db = await DatabaseService.database;
+    final placeholders = List.filled(ids.length, '?').join(',');
+    return await db.delete(
+      _table,
+      where: 'id IN ($placeholders)',
+      whereArgs: ids,
+    );
+  }
+
   /// Re-activates all transactions associated with a specific category.
   Future<int> activateAllTransactionsForCategory(int categoryId) async {
     final db = await DatabaseService.database;

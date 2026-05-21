@@ -27,9 +27,11 @@ class CategoryTransactions extends StatefulWidget {
   State<CategoryTransactions> createState() => _CategoryTransactionsState();
 }
 
-class _CategoryTransactionsState extends State<CategoryTransactions> with MultiSelectMixin<Map<String, dynamic>> {
+class _CategoryTransactionsState extends State<CategoryTransactions>
+    with MultiSelectMixin<Map<String, dynamic>> {
   final TransactionController controller = TransactionController();
-  late final ValueNotifier<Future<List<Map<String, dynamic>>>> _transactionsFutureNotifier;
+  late final ValueNotifier<Future<List<Map<String, dynamic>>>>
+  _transactionsFutureNotifier;
 
   @override
   void initState() {
@@ -91,7 +93,9 @@ class _CategoryTransactionsState extends State<CategoryTransactions> with MultiS
                 return Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24.0),
-                    child: Text("Error loading transactions: ${snapshot.error}"),
+                    child: Text(
+                      "Error loading transactions: ${snapshot.error}",
+                    ),
                   ),
                 );
               }

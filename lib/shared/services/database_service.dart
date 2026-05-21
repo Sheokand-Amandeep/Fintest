@@ -107,15 +107,10 @@ class DatabaseService {
         name TEXT UNIQUE,
         typeId INTEGER,
         description TEXT,
-        upiId TEXT,
-        defaultToCategoryId INTEGER,
-        defaultFromCategoryId INTEGER,
         isActive INTEGER,
         createdAt TEXT,
         updatedAt TEXT,
-        FOREIGN KEY(typeId) REFERENCES type(id),
-        FOREIGN KEY(defaultToCategoryId) REFERENCES category(id),
-        FOREIGN KEY(defaultFromCategoryId) REFERENCES category(id)
+        FOREIGN KEY(typeId) REFERENCES type(id)
       )
     ''');
 
@@ -148,35 +143,6 @@ class DatabaseService {
     int oldVersion,
     int newVersion,
   ) async {
-    if (oldVersion < 2) {
-      await _addColumnIfMissing(db, 'category', 'upiId', 'TEXT');
-      await _addColumnIfMissing(
-        db,
-        'category',
-        'defaultToCategoryId',
-        'INTEGER',
-      );
-      await _addColumnIfMissing(
-        db,
-        'category',
-        'defaultFromCategoryId',
-        'INTEGER',
-      );
-    }
-
     await _createIndexes(db);
-  }
-
-  static Future<void> _addColumnIfMissing(
-    Database db,
-    String table,
-    String column,
-    String definition,
-  ) async {
-    final columns = await db.rawQuery('PRAGMA table_info($table)');
-    final exists = columns.any((row) => row['name'] == column);
-    if (!exists) {
-      await db.execute('ALTER TABLE $table ADD COLUMN $column $definition');
-    }
   }
 }

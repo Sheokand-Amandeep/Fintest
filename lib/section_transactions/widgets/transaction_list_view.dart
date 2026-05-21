@@ -301,7 +301,10 @@ class TransactionListItem extends StatelessWidget {
   });
 
   Color? _getTransactionColor(Map<String, dynamic> tx) {
-    return TransactionUtils.getTransactionColor(tx, focusCategoryId: focusCategoryId);
+    return TransactionUtils.getTransactionColor(
+      tx,
+      focusCategoryId: focusCategoryId,
+    );
   }
 
   String _getTransactionTitle(Map<String, dynamic> tx) {
@@ -309,9 +312,11 @@ class TransactionListItem extends StatelessWidget {
     final toName = tx['toCategoryName'] ?? 'N/A';
 
     if (focusCategoryId != null) {
-      if (tx['fromCategoryId'] == focusCategoryId && tx['toCategoryId'] != focusCategoryId) {
+      if (tx['fromCategoryId'] == focusCategoryId &&
+          tx['toCategoryId'] != focusCategoryId) {
         return toName;
-      } else if (tx['toCategoryId'] == focusCategoryId && tx['fromCategoryId'] != focusCategoryId) {
+      } else if (tx['toCategoryId'] == focusCategoryId &&
+          tx['fromCategoryId'] != focusCategoryId) {
         return fromName;
       }
     }
@@ -455,7 +460,9 @@ class TransactionListItem extends StatelessWidget {
                         style: Theme.of(context).textTheme.labelMedium
                             ?.copyWith(
                               fontWeight: FontWeight.w900,
-                              color: color ?? Theme.of(context).colorScheme.onSurface,
+                              color:
+                                  color ??
+                                  Theme.of(context).colorScheme.onSurface,
                             ),
                       ),
                     ),
@@ -523,4 +530,3 @@ class TransactionListItem extends StatelessWidget {
     );
   }
 }
-

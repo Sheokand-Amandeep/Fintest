@@ -13,7 +13,9 @@ class TransactionBulkActions {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text("Delete Transactions"),
-        content: Text("Are you sure you want to delete ${ids.length} transactions?"),
+        content: Text(
+          "Are you sure you want to delete ${ids.length} transactions?",
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -28,9 +30,7 @@ class TransactionBulkActions {
     );
 
     if (confirmed == true) {
-      for (var id in ids) {
-        await controller.deleteTransaction(id);
-      }
+      await controller.deleteTransactions(ids);
       onSuccess();
     }
   }
@@ -46,7 +46,9 @@ class TransactionBulkActions {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(targetState ? "Show Transactions" : "Hide Transactions"),
-        content: Text("Are you sure you want to ${targetState ? 'show' : 'hide'} ${ids.length} transactions?"),
+        content: Text(
+          "Are you sure you want to ${targetState ? 'show' : 'hide'} ${ids.length} transactions?",
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -111,10 +113,7 @@ class TransactionBulkActions {
               onSuccess: onSuccess,
             ),
           ),
-        IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: onClearSelection,
-        ),
+        IconButton(icon: const Icon(Icons.close), onPressed: onClearSelection),
       ],
     );
   }

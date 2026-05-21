@@ -12,6 +12,7 @@ import 'package:fintracker/section_settings/category/category_list_view.dart';
 import 'package:fintracker/section_settings/category/category_balance_scope.dart';
 import 'package:fintracker/section_settings/type/type_detail.dart';
 import 'package:fintracker/shared/mixins/multi_select_mixin.dart';
+import 'package:fintracker/shared/widgets/bulk_selection_actions.dart';
 
 class CategoryList extends StatefulWidget {
   final SettingsController settingsController;
@@ -302,44 +303,36 @@ class _CategoryListState extends State<CategoryList>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: isSelectionActive
-          ? AppBar(
-              title: Text("${selectedIds.length} selected"),
-              actions: [
-                if (widget.authController.can(
-                  AppPermission.dbCategoryToggleActive,
-                )) ...[
-                  IconButton(
-                    icon: const Icon(Icons.visibility_off_outlined),
-                    tooltip: "Hide",
-                    onPressed: () => _showBulkToggleActiveDialog(
+          ? BulkSelectionActions.buildAppBar(
+              selectedCount: selectedIds.length,
+              onHide:
+                  widget.authController.can(
+                    AppPermission.dbCategoryToggleActive,
+                  )
+                  ? () => _showBulkToggleActiveDialog(
                       selectedIds.cast<int>().toList(),
                       false,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.visibility_outlined),
-                    tooltip: "Show",
-                    onPressed: () => _showBulkToggleActiveDialog(
+                    )
+                  : null,
+              onShow:
+                  widget.authController.can(
+                    AppPermission.dbCategoryToggleActive,
+                  )
+                  ? () => _showBulkToggleActiveDialog(
                       selectedIds.cast<int>().toList(),
                       true,
-                    ),
-                  ),
-                ],
-                if (widget.authController.can(AppPermission.dbCategoryDelete) &&
-                    _canDeleteSelection)
-                  IconButton(
-                    icon: const Icon(Icons.delete),
-                    onPressed: () =>
-                        _showBulkDeleteDialog(selectedIds.cast<int>().toList()),
-                  ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => setState(() {
-                    clearSelection();
-                    _canDeleteSelection = false;
-                  }),
-                ),
-              ],
+                    )
+                  : null,
+              onDelete:
+                  widget.authController.can(AppPermission.dbCategoryDelete) &&
+                      _canDeleteSelection
+                  ? () =>
+                        _showBulkDeleteDialog(selectedIds.cast<int>().toList())
+                  : null,
+              onClose: () => setState(() {
+                clearSelection();
+                _canDeleteSelection = false;
+              }),
             )
           : null,
       body:

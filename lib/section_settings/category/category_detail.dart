@@ -13,6 +13,7 @@ import 'package:fintracker/shared/settings/settings_controller.dart';
 import 'package:fintracker/section_auth/auth_controller.dart';
 import 'package:fintracker/section_settings/type/type_detail.dart';
 import 'package:fintracker/shared/widgets/entity_detail_layout.dart';
+import 'package:fintracker/shared/widgets/bulk_selection_actions.dart';
 import 'package:fintracker/shared/mixins/multi_select_mixin.dart';
 
 class CategoryDetail extends StatefulWidget {
@@ -123,10 +124,7 @@ class _CategoryDetailState extends State<CategoryDetail>
       confirmLabel: "Delete",
       destructive: true,
       onConfirm: (dialogContext) async {
-        final txController = TransactionController();
-        for (var id in ids) {
-          await txController.deleteTransaction(id);
-        }
+        await TransactionController().deleteTransactions(ids);
         if (!dialogContext.mounted) return;
         Navigator.pop(dialogContext);
         clearSelection();
@@ -443,66 +441,28 @@ class _CategoryDetailState extends State<CategoryDetail>
   }
 
   Widget _buildSelectionBar() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(
-          context,
-        ).colorScheme.primaryContainer.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-        ),
-      ),
-      child: Row(
-        children: [
-          Text(
-            "${selectedIds.length} SELECTED",
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w900,
-              color: Theme.of(context).colorScheme.primary,
-              letterSpacing: 1,
-            ),
-          ),
-          const Spacer(),
-          if (widget.authController.can(
-            AppPermission.dbTransactionToggleActive,
-          )) ...[
-            IconButton(
-              icon: const Icon(Icons.visibility_off_outlined),
-              tooltip: "Hide",
-              onPressed: () => _showBulkToggleActiveDialog(
-                selectedIds.cast<int>().toList(),
-                false,
-              ),
-              visualDensity: VisualDensity.compact,
-            ),
-            IconButton(
-              icon: const Icon(Icons.visibility_outlined),
-              tooltip: "Show",
-              onPressed: () => _showBulkToggleActiveDialog(
-                selectedIds.cast<int>().toList(),
-                true,
-              ),
-              visualDensity: VisualDensity.compact,
-            ),
-          ],
-          if (widget.authController.can(AppPermission.dbTransactionDelete))
-            IconButton(
-              icon: const Icon(Icons.delete_outline_rounded),
-              tooltip: "Delete",
-              onPressed: () =>
-                  _showBulkDeleteDialog(selectedIds.cast<int>().toList()),
-              visualDensity: VisualDensity.compact,
-            ),
-          IconButton(
-            icon: const Icon(Icons.close_rounded),
-            tooltip: "Close",
-            onPressed: () => setState(clearSelection),
-            visualDensity: VisualDensity.compact,
-          ),
-        ],
-      ),
+    final canToggle = widget.authController.can(
+      AppPermission.dbTransactionToggleActive,
+    );
+    return BulkSelectionActions.buildInlineBar(
+      context,
+      selectedCount: selectedIds.length,
+      onHide: canToggle
+          ? () => _showBulkToggleActiveDialog(
+              selectedIds.cast<int>().toList(),
+              false,
+            )
+          : null,
+      onShow: canToggle
+          ? () => _showBulkToggleActiveDialog(
+              selectedIds.cast<int>().toList(),
+              true,
+            )
+          : null,
+      onDelete: widget.authController.can(AppPermission.dbTransactionDelete)
+          ? () => _showBulkDeleteDialog(selectedIds.cast<int>().toList())
+          : null,
+      onClose: () => setState(clearSelection),
     );
   }
 }

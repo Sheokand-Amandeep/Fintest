@@ -33,9 +33,6 @@ class ExcelService {
         _ExcelColumn('name', _ColumnType.text),
         _ExcelColumn('typeId', _ColumnType.integer),
         _ExcelColumn('description', _ColumnType.text),
-        _ExcelColumn('upiId', _ColumnType.text),
-        _ExcelColumn('defaultToCategoryId', _ColumnType.integer),
-        _ExcelColumn('defaultFromCategoryId', _ColumnType.integer),
         _ExcelColumn('isActive', _ColumnType.integer, defaultValue: 1),
         _ExcelColumn('createdAt', _ColumnType.text),
         _ExcelColumn('updatedAt', _ColumnType.text),
@@ -110,8 +107,9 @@ class ExcelService {
         final rows = parsed[spec.sheetName];
         if (rows == null || rows.length <= 1) continue;
 
+        final headers = rows.first;
         for (var i = 1; i < rows.length; i++) {
-          final data = spec.parseRow(rows[i]);
+          final data = spec.parseRow(rows[i], headers: headers);
           if (data == null) continue;
 
           final id = data['id'] as int;
@@ -167,15 +165,26 @@ class _ExcelTableSpec {
 
   List<String> get columnNames => columns.map((column) => column.name).toList();
 
-  Map<String, Object?>? parseRow(List<String> row) {
+  Map<String, Object?>? parseRow(List<String> row, {List<String>? headers}) {
     if (row.isEmpty) return null;
 
-    final id = int.tryParse(row.first);
+    final values = <String, String>{};
+    for (var i = 0; i < row.length; i++) {
+      final key = headers != null && i < headers.length ? headers[i] : null;
+      if (key != null && key.isNotEmpty) values[key] = row[i];
+    }
+
+    final idValue = values['id'] ?? row.first;
+    final id = int.tryParse(idValue);
     if (id == null) return null;
 
     return {
       for (var i = 0; i < columns.length; i++)
-        columns[i].name: columns[i].parse(i < row.length ? row[i] : ''),
+        columns[i].name: columns[i].parse(
+          values.isEmpty
+              ? (i < row.length ? row[i] : '')
+              : values[columns[i].name] ?? '',
+        ),
     };
   }
 }

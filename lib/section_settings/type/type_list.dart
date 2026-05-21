@@ -8,6 +8,7 @@ import 'package:fintracker/shared/settings/settings_controller.dart';
 import 'package:fintracker/section_auth/auth_controller.dart';
 import 'package:fintracker/shared/utils/dialogs.dart';
 import 'package:fintracker/shared/mixins/multi_select_mixin.dart';
+import 'package:fintracker/shared/widgets/bulk_selection_actions.dart';
 
 class TypeList extends StatefulWidget {
   final SettingsController settingsController;
@@ -252,59 +253,42 @@ class _TypeListState extends State<TypeList> with MultiSelectMixin<TypeModel> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: isSelectionActive
-            ? Text(
-                "${selectedIds.length} selected",
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-              )
-            : Text(
+      appBar: isSelectionActive
+          ? BulkSelectionActions.buildAppBar(
+              selectedCount: selectedIds.length,
+              onHide:
+                  widget.authController.can(AppPermission.dbTypeToggleActive)
+                  ? () => _showBulkToggleActiveDialog(
+                      selectedIds.cast<int>().toList(),
+                      false,
+                    )
+                  : null,
+              onShow:
+                  widget.authController.can(AppPermission.dbTypeToggleActive)
+                  ? () => _showBulkToggleActiveDialog(
+                      selectedIds.cast<int>().toList(),
+                      true,
+                    )
+                  : null,
+              onDelete:
+                  widget.authController.can(AppPermission.dbTypeDelete) &&
+                      _canDeleteSelection
+                  ? () =>
+                        _showBulkDeleteDialog(selectedIds.cast<int>().toList())
+                  : null,
+              onClose: () => setState(() {
+                clearSelection();
+                _canDeleteSelection = false;
+              }),
+            )
+          : AppBar(
+              title: Text(
                 'Category Types',
                 style: Theme.of(
                   context,
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
               ),
-        actions: isSelectionActive
-            ? [
-                if (widget.authController.can(
-                  AppPermission.dbTypeToggleActive,
-                )) ...[
-                  IconButton(
-                    icon: const Icon(Icons.visibility_off_outlined),
-                    tooltip: "Hide",
-                    onPressed: () => _showBulkToggleActiveDialog(
-                      selectedIds.cast<int>().toList(),
-                      false,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.visibility_outlined),
-                    tooltip: "Show",
-                    onPressed: () => _showBulkToggleActiveDialog(
-                      selectedIds.cast<int>().toList(),
-                      true,
-                    ),
-                  ),
-                ],
-                if (widget.authController.can(AppPermission.dbTypeDelete) &&
-                    _canDeleteSelection)
-                  IconButton(
-                    icon: const Icon(Icons.delete),
-                    onPressed: () =>
-                        _showBulkDeleteDialog(selectedIds.cast<int>().toList()),
-                  ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => setState(() {
-                    clearSelection();
-                    _canDeleteSelection = false;
-                  }),
-                ),
-              ]
-            : null,
-      ),
+            ),
       body: ValueListenableBuilder<Future<Map<String, dynamic>>>(
         valueListenable: _dataFutureNotifier,
         builder: (context, future, _) {

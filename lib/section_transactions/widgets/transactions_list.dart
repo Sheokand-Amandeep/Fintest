@@ -25,7 +25,8 @@ class TransactionList extends StatefulWidget {
   State<TransactionList> createState() => _TransactionListState();
 }
 
-class _TransactionListState extends State<TransactionList> with MultiSelectMixin<Map<String, dynamic>> {
+class _TransactionListState extends State<TransactionList>
+    with MultiSelectMixin<Map<String, dynamic>> {
   final TransactionController controller = TransactionController();
   late final ValueNotifier<Future<List<Map<String, dynamic>>>>
   _transactionsFutureNotifier;
@@ -117,7 +118,8 @@ class _TransactionListState extends State<TransactionList> with MultiSelectMixin
           );
         },
       ),
-      floatingActionButton: widget.authController.can(AppPermission.dbTransactionSave)
+      floatingActionButton:
+          widget.authController.can(AppPermission.dbTransactionSave)
           ? FloatingActionButton(
               heroTag: 'add_fab',
               onPressed: () async {

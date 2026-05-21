@@ -125,15 +125,6 @@ enum AppPermission {
   /// Re-activate all categories belonging to a specific type.
   dbCategoryActivateAllForType,
 
-  /// Update the UPI ID field of a category.
-  dbCategoryUpdateUpiId,
-
-  /// Update the default "To" category link of a category.
-  dbCategoryUpdateDefaultTo,
-
-  /// Update the default "From" category link of a category.
-  dbCategoryUpdateDefaultFrom,
-
   // -- Type DB changes --
   /// Insert a new type via TypeController.insertType.
   dbTypeInsert,
@@ -330,10 +321,6 @@ class AuthController extends ChangeNotifier {
       AppPermission.dbCategoryDelete,
       AppPermission.dbCategoryToggleActive,
       AppPermission.dbCategoryActivateAllForType,
-      AppPermission.dbCategoryUpdateUpiId,
-      AppPermission.dbCategoryUpdateDefaultTo,
-      AppPermission.dbCategoryUpdateDefaultFrom,
-
       // DB Changes — types
       AppPermission.dbTypeInsert,
       AppPermission.dbTypeUpdate,

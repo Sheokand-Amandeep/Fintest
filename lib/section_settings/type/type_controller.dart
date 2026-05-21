@@ -24,7 +24,7 @@ class TypeController {
     return await db.insert(
       'type',
       type.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
+      conflictAlgorithm: ConflictAlgorithm.abort,
     );
   }
 
@@ -282,15 +282,12 @@ class TypeController {
     }
     if (ids.isEmpty) return;
     final db = await DatabaseService.database;
-    await db.transaction((txn) async {
-      for (var id in ids) {
-        await txn.update(
-          'type',
-          {'isActive': isActive ? 1 : 0},
-          where: 'id = ?',
-          whereArgs: [id],
-        );
-      }
-    });
+    final placeholders = List.filled(ids.length, '?').join(',');
+    await db.update(
+      'type',
+      {'isActive': isActive ? 1 : 0},
+      where: 'id IN ($placeholders)',
+      whereArgs: ids,
+    );
   }
 }

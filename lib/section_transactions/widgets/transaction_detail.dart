@@ -65,9 +65,9 @@ class TransactionDetailDialog extends StatelessWidget {
               children: [
                 Text(
                   "Details",
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close),
@@ -81,9 +81,9 @@ class TransactionDetailDialog extends StatelessWidget {
               child: Text(
                 CurrencyFormatter.format(amount),
                 style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      color: color,
-                    ),
+                  fontWeight: FontWeight.w900,
+                  color: color,
+                ),
               ),
             ),
             const SizedBox(height: 20),
@@ -131,9 +131,9 @@ class TransactionDetailDialog extends StatelessWidget {
         const SizedBox(width: 12),
         Text(
           value,
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
       ],
     );
@@ -152,9 +152,9 @@ class TransactionDetailDialog extends StatelessWidget {
         const SizedBox(width: 12),
         Text(
           label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Colors.grey,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: Colors.grey),
         ),
         Text(" "),
         GestureDetector(
@@ -164,15 +164,13 @@ class TransactionDetailDialog extends StatelessWidget {
           child: Text(
             value,
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: categoryId != null ? Colors.blue : null,
-                  decoration:
-                      categoryId != null ? TextDecoration.underline : null,
-                ),
+              fontWeight: FontWeight.w600,
+              color: categoryId != null ? Colors.blue : null,
+              decoration: categoryId != null ? TextDecoration.underline : null,
+            ),
           ),
         ),
       ],
     );
   }
 }
-

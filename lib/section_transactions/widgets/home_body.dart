@@ -5,7 +5,6 @@ import 'package:fintracker/section_settings/type/type_model.dart';
 import 'package:fintracker/shared/settings/settings_controller.dart';
 import 'package:fintracker/section_auth/auth_controller.dart';
 
-
 class HomeBody extends StatelessWidget {
   final String pageName;
   final SettingsController settingsController;
@@ -48,4 +47,3 @@ class HomeBody extends StatelessWidget {
     }
   }
 }
-
