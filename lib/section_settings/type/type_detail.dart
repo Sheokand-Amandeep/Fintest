@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fintracker/section_reports/logic/pdf_report_service.dart';
 import 'package:fintracker/section_settings/type/type_model.dart';
 import 'package:fintracker/section_settings/category/category_model.dart';
 import 'package:fintracker/section_settings/category/category_controller.dart';
@@ -124,19 +125,21 @@ class _TypeDetailState extends State<TypeDetail>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: ValueListenableBuilder<Future<Map<String, dynamic>>>(
-        valueListenable: _dataFutureNotifier,
-        builder: (context, future, _) {
-          return FutureBuilder<Map<String, dynamic>>(
-            future: future,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
-              }
+    return ValueListenableBuilder<Future<Map<String, dynamic>>>(
+      valueListenable: _dataFutureNotifier,
+      builder: (context, future, _) {
+        return FutureBuilder<Map<String, dynamic>>(
+          future: future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Scaffold(
+                body: Center(child: CircularProgressIndicator()),
+              );
+            }
 
-              if (snapshot.hasError) {
-                return Center(
+            if (snapshot.hasError) {
+              return Scaffold(
+                body: Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24.0),
                     child: Column(
@@ -168,16 +171,40 @@ class _TypeDetailState extends State<TypeDetail>
                       ],
                     ),
                   ),
-                );
-              }
+                ),
+              );
+            }
 
-              final data = snapshot.data ?? {};
-              final categories =
-                  (data['categories'] as List<CategoryModel>?) ?? [];
-              final balances = (data['balances'] as Map<int, double>?) ?? {};
-              final typeBalance = (data['typeBalance'] as double?) ?? 0.0;
+            final data = snapshot.data ?? {};
+            final categories =
+                (data['categories'] as List<CategoryModel>?) ?? [];
+            final balances = (data['balances'] as Map<int, double>?) ?? {};
+            final typeBalance = (data['typeBalance'] as double?) ?? 0.0;
 
-              return EntityDetailLayout(
+            return Scaffold(
+              floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
+              floatingActionButton: FloatingActionButton(
+                heroTag: 'type_report_fab',
+                mini: true,
+                onPressed: () async {
+                  try {
+                    await PdfReportService.generateTypeReport(
+                      type: widget.type,
+                      categories: categories,
+                      balances: balances,
+                      typeBalance: typeBalance,
+                    );
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Failed to generate report: $e')),
+                      );
+                    }
+                  }
+                },
+                child: const Icon(Icons.picture_as_pdf_rounded),
+              ),
+              body: EntityDetailLayout(
                 title: widget.type.name ?? "N/A",
                 stats: [
                   QuickStatData(
@@ -288,11 +315,11 @@ class _TypeDetailState extends State<TypeDetail>
                           ),
                         ),
                       ),
-              );
-            },
-          );
-        },
-      ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 

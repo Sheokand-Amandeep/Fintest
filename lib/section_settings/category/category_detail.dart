@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fintracker/section_reports/logic/pdf_report_service.dart';
 import 'package:fintracker/section_settings/category/category_controller.dart';
 import 'package:fintracker/section_settings/category/category_model.dart';
 import 'package:fintracker/section_settings/category/category_balance_scope.dart';
@@ -156,28 +157,54 @@ class _CategoryDetailState extends State<CategoryDetail>
     return ValueListenableBuilder<int>(
       valueListenable: _uiRefresh,
       builder: (context, _, _) {
-        return Scaffold(
-          appBar: null,
-          body: FutureBuilder<(double, List<Map<String, dynamic>>)>(
-            future: _fetchDetailData(),
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return EntityDetailLayout(
+        return FutureBuilder<(double, List<Map<String, dynamic>>)>(
+          future: _fetchDetailData(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return Scaffold(
+                appBar: null,
+                body: EntityDetailLayout(
                   title: widget.category.name ?? "Error",
                   stats: [],
                   listTitle: "Recent Transactions",
                   sliverList: SliverFillRemaining(
                     child: Center(child: Text("Error: ${snapshot.error}")),
                   ),
-                );
-              }
+                ),
+              );
+            }
 
-              final displayBalance = snapshot.data?.$1 ?? 0.0;
-              final transactions = snapshot.data?.$2 ?? [];
-              final isLoading =
-                  snapshot.connectionState == ConnectionState.waiting;
+            final displayBalance = snapshot.data?.$1 ?? 0.0;
+            final transactions = snapshot.data?.$2 ?? [];
+            final isLoading =
+                snapshot.connectionState == ConnectionState.waiting;
 
-              return EntityDetailLayout(
+            return Scaffold(
+              appBar: null,
+              floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
+              floatingActionButton: !isLoading
+                  ? FloatingActionButton(
+                      heroTag: 'category_report_fab',
+                      mini: true,
+                      onPressed: () async {
+                        try {
+                          await PdfReportService.generateCategoryReport(
+                            category: widget.category,
+                            displayBalance: displayBalance,
+                            transactions: transactions,
+                          );
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Failed to generate report: $e')),
+                            );
+                          }
+                        }
+                      },
+                      child: const Icon(Icons.picture_as_pdf_rounded),
+                    )
+                  : null,
+              body: EntityDetailLayout(
                 title: widget.category.name ?? "N/A",
                 stats: [
                   QuickStatData(
@@ -396,9 +423,9 @@ class _CategoryDetailState extends State<CategoryDetail>
                             ),
                         ],
                       ),
-              );
-            },
-          ),
+              ),
+            );
+          },
         );
       },
     );

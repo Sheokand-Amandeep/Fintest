@@ -1,3 +1,6 @@
 {
-  "cmake.sourceDirectory": "a:/08_Projects/Flutter/learnfrombasics/windows/flutter"
+  "cmake.sourceDirectory": "a:/08_Projects/Flutter/learnfrombasics/windows/flutter",
+  "chat.tools.terminal.autoApprove": {
+    "flutter": true
+  }
 }
