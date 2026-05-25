@@ -1,6 +1,6 @@
 ﻿# Fintracker
 
-Fintracker is a Flutter-based personal finance and account-tracking app for Android. It helps users record money movements between categories, manage their financial categories and types, and review their balances over time.
+Fintracker is a Flutter-based personal finance and account-tracking app for Android. It helps users record money movements between categories, manage their financial categories and types, and review their balances over time. Also this app is inspired by appsheet no code app model and most of this app code has been written by ai agents as per my vision.
 
 ## What this app does
 
