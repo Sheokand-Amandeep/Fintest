@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:fintracker/section_transactions/home_screen.dart';
-import 'package:fintracker/shared/theme/theme_controller.dart';
-import 'package:fintracker/shared/theme/app_theme.dart';
-import 'package:fintracker/shared/settings/settings_controller.dart';
-import 'package:fintracker/section_auth/auth_controller.dart';
+import 'package:fintracker/ui/screens/homePage/home_screen.dart';
+import 'package:fintracker/controllers/theme_controller.dart';
+import 'package:fintracker/services/app_theme.dart';
+import 'package:fintracker/controllers/settings_controller.dart';
 
 /// The entry point of the Fintracker application.
 ///
@@ -15,14 +14,12 @@ void main() async {
   // Instantiate controllers that manage app-wide state.
   final themeController = ThemeController();
   final settingsController = SettingsController();
-  final authController = AuthController();
 
   try {
     // Load persisted state (theme, settings, and auth) concurrently.
     await Future.wait([
       themeController.loadTheme(),
       settingsController.loadSettings(),
-      authController.loadAuthData(),
     ]);
   } catch (e) {
     // Log any initialization failures to the console.
@@ -34,7 +31,6 @@ void main() async {
     MyApp(
       themeController: themeController,
       settingsController: settingsController,
-      authController: authController,
     ),
   );
 }
@@ -46,13 +42,11 @@ void main() async {
 class MyApp extends StatefulWidget {
   final ThemeController themeController;
   final SettingsController settingsController;
-  final AuthController authController;
 
   const MyApp({
     super.key,
     required this.themeController,
     required this.settingsController,
-    required this.authController,
   });
 
   @override
@@ -75,7 +69,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
-      widget.authController.lockApp();
     }
   }
 
@@ -85,7 +78,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       animation: Listenable.merge([
         widget.themeController,
         widget.settingsController,
-        widget.authController,
       ]),
       builder: (context, _) {
         return MaterialApp(
@@ -94,12 +86,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           themeMode: widget.themeController.themeMode,
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
-          home: widget.authController.isAppLocked
-              ? _LockScreen(authController: widget.authController)
-              : HomeScreen(
+          home: HomeScreen(
                   themeController: widget.themeController,
                   settingsController: widget.settingsController,
-                  authController: widget.authController,
                 ),
         );
       },
@@ -108,8 +97,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 }
 
 class _LockScreen extends StatefulWidget {
-  final AuthController authController;
-  const _LockScreen({required this.authController});
 
   @override
   State<_LockScreen> createState() => _LockScreenState();
@@ -119,16 +106,6 @@ class _LockScreenState extends State<_LockScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _attemptUnlock());
-  }
-
-  Future<void> _attemptUnlock() async {
-    final success = await widget.authController.authenticateWithBiometrics(
-      reason: 'Please authenticate to unlock FIntracker',
-    );
-    if (success) {
-      widget.authController.unlockApp();
-    }
   }
 
   @override
@@ -151,12 +128,6 @@ class _LockScreenState extends State<_LockScreen> {
                 fontWeight: FontWeight.bold,
                 fontFamily: 'Outfit',
               ),
-            ),
-            const SizedBox(height: 32),
-            FilledButton.icon(
-              onPressed: _attemptUnlock,
-              icon: const Icon(Icons.fingerprint_rounded),
-              label: const Text("Unlock"),
             ),
           ],
         ),
