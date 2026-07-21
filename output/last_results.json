@@ -1,0 +1,786 @@
+[
+  {
+    "ticker": "ADANIENT",
+    "price": 3177.5,
+    "analysts": 4,
+    "maxEstimate": 3638,
+    "avgEstimate": 3114.25,
+    "minEstimate": 2630
+  },
+  {
+    "ticker": "TRENT",
+    "price": 3317.8,
+    "analysts": 25,
+    "maxEstimate": 3633.34,
+    "avgEstimate": 3149.91,
+    "minEstimate": 1924.45
+  },
+  {
+    "ticker": "DLF",
+    "price": 658.2,
+    "analysts": 22,
+    "maxEstimate": 1000,
+    "avgEstimate": 821.45,
+    "minEstimate": 676
+  },
+  {
+    "ticker": "ENRIN",
+    "price": 3549.5,
+    "analysts": 14,
+    "maxEstimate": 4500,
+    "avgEstimate": 3581.86,
+    "minEstimate": 2631
+  },
+  {
+    "ticker": "ICICIBANK",
+    "price": 1400,
+    "analysts": 46,
+    "maxEstimate": 2137,
+    "avgEstimate": 1684.28,
+    "minEstimate": 1500
+  },
+  {
+    "ticker": "SOLARINDS",
+    "price": 18659,
+    "analysts": 13,
+    "maxEstimate": 22004,
+    "avgEstimate": 20205.23,
+    "minEstimate": 18575
+  },
+  {
+    "ticker": "JIOFIN",
+    "price": 239.73,
+    "analysts": 1,
+    "maxEstimate": 315,
+    "avgEstimate": 315,
+    "minEstimate": 315
+  },
+  {
+    "ticker": "ADANIENSOL",
+    "price": 1556.9,
+    "analysts": 10,
+    "maxEstimate": 1905,
+    "avgEstimate": 1498,
+    "minEstimate": 1198
+  },
+  {
+    "ticker": "ADANIPOWER",
+    "price": 224.55,
+    "analysts": 8,
+    "maxEstimate": 275,
+    "avgEstimate": 242.25,
+    "minEstimate": 202
+  },
+  {
+    "ticker": "M&M",
+    "price": 3175.4,
+    "analysts": 38,
+    "maxEstimate": 4590,
+    "avgEstimate": 4109.97,
+    "minEstimate": 3471
+  },
+  {
+    "ticker": "HDFCBANK",
+    "price": 795.9,
+    "analysts": 44,
+    "maxEstimate": 1446,
+    "avgEstimate": 1045.23,
+    "minEstimate": 890
+  },
+  {
+    "ticker": "ETERNAL",
+    "price": 279.7,
+    "analysts": 34,
+    "maxEstimate": 505,
+    "avgEstimate": 347.4,
+    "minEstimate": 190
+  },
+  {
+    "ticker": "ITC",
+    "price": 289.9,
+    "analysts": 32,
+    "maxEstimate": 440,
+    "avgEstimate": 339.97,
+    "minEstimate": 290
+  },
+  {
+    "ticker": "MAXHEALTH",
+    "price": 1127.4,
+    "analysts": 25,
+    "maxEstimate": 1300,
+    "avgEstimate": 1162.7,
+    "minEstimate": 969
+  },
+  {
+    "ticker": "LICI",
+    "price": 432.1,
+    "analysts": 24,
+    "maxEstimate": 662.5,
+    "avgEstimate": 513.2,
+    "minEstimate": 368.75
+  },
+  {
+    "ticker": "VBL",
+    "price": 510.65,
+    "analysts": 27,
+    "maxEstimate": 657,
+    "avgEstimate": 587.95,
+    "minEstimate": 422
+  },
+  {
+    "ticker": "GAIL",
+    "price": 174.29,
+    "analysts": 30,
+    "maxEstimate": 210,
+    "avgEstimate": 183.33,
+    "minEstimate": 147
+  },
+  {
+    "ticker": "RECLTD",
+    "price": 369.6,
+    "analysts": 12,
+    "maxEstimate": 500,
+    "avgEstimate": 442.92,
+    "minEstimate": 400
+  },
+  {
+    "ticker": "LODHA",
+    "price": 1006.2,
+    "analysts": 16,
+    "maxEstimate": 1480,
+    "avgEstimate": 1211.75,
+    "minEstimate": 940
+  },
+  {
+    "ticker": "CGPOWER",
+    "price": 959.4,
+    "analysts": 16,
+    "maxEstimate": 1137,
+    "avgEstimate": 877.19,
+    "minEstimate": 502
+  },
+  {
+    "ticker": "AMBUJACEM",
+    "price": 428.95,
+    "analysts": 42,
+    "maxEstimate": 679,
+    "avgEstimate": 510.4,
+    "minEstimate": 325
+  },
+  {
+    "ticker": "ADANIPORTS",
+    "price": 1883.2,
+    "analysts": 26,
+    "maxEstimate": 2178,
+    "avgEstimate": 1954.9,
+    "minEstimate": 1656
+  },
+  {
+    "ticker": "APOLLOHOSP",
+    "price": 8696,
+    "analysts": 29,
+    "maxEstimate": 9979,
+    "avgEstimate": 9322.34,
+    "minEstimate": 6230
+  },
+  {
+    "ticker": "PFC",
+    "price": 430.05,
+    "analysts": 13,
+    "maxEstimate": 550,
+    "avgEstimate": 513.08,
+    "minEstimate": 450
+  },
+  {
+    "ticker": "ADANIGREEN",
+    "price": 1555.2,
+    "analysts": 9,
+    "maxEstimate": 1730,
+    "avgEstimate": 1455.55,
+    "minEstimate": 1000
+  },
+  {
+    "ticker": "ASIANPAINT",
+    "price": 2744.5,
+    "analysts": 33,
+    "maxEstimate": 3600,
+    "avgEstimate": 2832.12,
+    "minEstimate": 1886
+  },
+  {
+    "ticker": "AXISBANK",
+    "price": 1362.6,
+    "analysts": 44,
+    "maxEstimate": 2073,
+    "avgEstimate": 1601.14,
+    "minEstimate": 1250
+  },
+  {
+    "ticker": "BAJAJFINSV",
+    "price": 1855.7,
+    "analysts": 12,
+    "maxEstimate": 2430,
+    "avgEstimate": 2150.58,
+    "minEstimate": 1600
+  },
+  {
+    "ticker": "BAJFINANCE",
+    "price": 1018.4,
+    "analysts": 37,
+    "maxEstimate": 1280,
+    "avgEstimate": 1063.76,
+    "minEstimate": 747
+  },
+  {
+    "ticker": "BEL",
+    "price": 415.05,
+    "analysts": 31,
+    "maxEstimate": 585,
+    "avgEstimate": 490.65,
+    "minEstimate": 346
+  },
+  {
+    "ticker": "BHARTIARTL",
+    "price": 1875,
+    "analysts": 34,
+    "maxEstimate": 2750,
+    "avgEstimate": 2294.55,
+    "minEstimate": 1800
+  },
+  {
+    "ticker": "CIPLA",
+    "price": 1456,
+    "analysts": 37,
+    "maxEstimate": 1768,
+    "avgEstimate": 1454.78,
+    "minEstimate": 1080
+  },
+  {
+    "ticker": "COALINDIA",
+    "price": 438.9,
+    "analysts": 23,
+    "maxEstimate": 550,
+    "avgEstimate": 465.35,
+    "minEstimate": 350
+  },
+  {
+    "ticker": "DRREDDY",
+    "price": 1345.7,
+    "analysts": 37,
+    "maxEstimate": 1750,
+    "avgEstimate": 1346.38,
+    "minEstimate": 1040
+  },
+  {
+    "ticker": "EICHERMOT",
+    "price": 7250,
+    "analysts": 37,
+    "maxEstimate": 9100,
+    "avgEstimate": 7885.85,
+    "minEstimate": 6200
+  },
+  {
+    "ticker": "GRASIM",
+    "price": 3169.2,
+    "analysts": 10,
+    "maxEstimate": 3900,
+    "avgEstimate": 3533.1,
+    "minEstimate": 3335
+  },
+  {
+    "ticker": "HCLTECH",
+    "price": 1078.1,
+    "analysts": 43,
+    "maxEstimate": 1646,
+    "avgEstimate": 1312.47,
+    "minEstimate": 871
+  },
+  {
+    "ticker": "HDFCLIFE",
+    "price": 571.35,
+    "analysts": 35,
+    "maxEstimate": 950,
+    "avgEstimate": 771.91,
+    "minEstimate": 660
+  },
+  {
+    "ticker": "HINDALCO",
+    "price": 949.2,
+    "analysts": 29,
+    "maxEstimate": 1430,
+    "avgEstimate": 1139.76,
+    "minEstimate": 850
+  },
+  {
+    "ticker": "HINDUNILVR",
+    "price": 2210.6,
+    "analysts": 38,
+    "maxEstimate": 3090,
+    "avgEstimate": 2563.74,
+    "minEstimate": 1759
+  },
+  {
+    "ticker": "INDIGO",
+    "price": 5444,
+    "analysts": 26,
+    "maxEstimate": 6436,
+    "avgEstimate": 5370.95,
+    "minEstimate": 4050
+  },
+  {
+    "ticker": "INFY",
+    "price": 1040.9,
+    "analysts": 48,
+    "maxEstimate": 1794,
+    "avgEstimate": 1355.35,
+    "minEstimate": 950
+  },
+  {
+    "ticker": "JSWSTEEL",
+    "price": 1223.8,
+    "analysts": 36,
+    "maxEstimate": 1650,
+    "avgEstimate": 1365.8,
+    "minEstimate": 1090
+  },
+  {
+    "ticker": "KOTAKBANK",
+    "price": 399.3,
+    "analysts": 42,
+    "maxEstimate": 525,
+    "avgEstimate": 462.4,
+    "minEstimate": 380
+  },
+  {
+    "ticker": "LT",
+    "price": 4059.4,
+    "analysts": 29,
+    "maxEstimate": 5060,
+    "avgEstimate": 4424.62,
+    "minEstimate": 3550
+  },
+  {
+    "ticker": "JSWENERGY",
+    "price": 565.35,
+    "analysts": 22,
+    "maxEstimate": 767,
+    "avgEstimate": 619.05,
+    "minEstimate": 455
+  },
+  {
+    "ticker": "MARUTI",
+    "price": 14348,
+    "analysts": 41,
+    "maxEstimate": 19923,
+    "avgEstimate": 15813.95,
+    "minEstimate": 12500
+  },
+  {
+    "ticker": "NESTLEIND",
+    "price": 1446.2,
+    "analysts": 38,
+    "maxEstimate": 1716,
+    "avgEstimate": 1480.32,
+    "minEstimate": 1265
+  },
+  {
+    "ticker": "NTPC",
+    "price": 358.25,
+    "analysts": 22,
+    "maxEstimate": 485,
+    "avgEstimate": 439.09,
+    "minEstimate": 335
+  },
+  {
+    "ticker": "ONGC",
+    "price": 235.96,
+    "analysts": 31,
+    "maxEstimate": 405,
+    "avgEstimate": 313.13,
+    "minEstimate": 230
+  },
+  {
+    "ticker": "POWERGRID",
+    "price": 288.2,
+    "analysts": 22,
+    "maxEstimate": 400,
+    "avgEstimate": 328.82,
+    "minEstimate": 283
+  },
+  {
+    "ticker": "RELIANCE",
+    "price": 1303.5,
+    "analysts": 23,
+    "maxEstimate": 1910,
+    "avgEstimate": 1671.61,
+    "minEstimate": 1510
+  },
+  {
+    "ticker": "SBILIFE",
+    "price": 1784.4,
+    "analysts": 37,
+    "maxEstimate": 2726,
+    "avgEstimate": 2392.16,
+    "minEstimate": 2112
+  },
+  {
+    "ticker": "SBIN",
+    "price": 1051.6,
+    "analysts": 40,
+    "maxEstimate": 1485,
+    "avgEstimate": 1213.22,
+    "minEstimate": 980
+  },
+  {
+    "ticker": "SHRIRAMFIN",
+    "price": 1066.7,
+    "analysts": 35,
+    "maxEstimate": 1300,
+    "avgEstimate": 1187.89,
+    "minEstimate": 1050
+  },
+  {
+    "ticker": "SUNPHARMA",
+    "price": 1871,
+    "analysts": 32,
+    "maxEstimate": 2366,
+    "avgEstimate": 2066,
+    "minEstimate": 1650
+  },
+  {
+    "ticker": "TATACONSUM",
+    "price": 1107.2,
+    "analysts": 30,
+    "maxEstimate": 1656,
+    "avgEstimate": 1355.97,
+    "minEstimate": 1124
+  },
+  {
+    "ticker": "TATASTEEL",
+    "price": 187.67,
+    "analysts": 34,
+    "maxEstimate": 275,
+    "avgEstimate": 227.35,
+    "minEstimate": 170
+  },
+  {
+    "ticker": "TCS",
+    "price": 2068.1,
+    "analysts": 42,
+    "maxEstimate": 3841,
+    "avgEstimate": 2795.02,
+    "minEstimate": 1693
+  },
+  {
+    "ticker": "TECHM",
+    "price": 1421.3,
+    "analysts": 40,
+    "maxEstimate": 1898,
+    "avgEstimate": 1534.35,
+    "minEstimate": 1080
+  },
+  {
+    "ticker": "TITAN",
+    "price": 4481.1,
+    "analysts": 37,
+    "maxEstimate": 5600,
+    "avgEstimate": 5038.92,
+    "minEstimate": 4150
+  },
+  {
+    "ticker": "TMPV",
+    "price": 345.95,
+    "analysts": 27,
+    "maxEstimate": 525,
+    "avgEstimate": 373.52,
+    "minEstimate": 300
+  },
+  {
+    "ticker": "ULTRACEMCO",
+    "price": 11536,
+    "analysts": 39,
+    "maxEstimate": 15300,
+    "avgEstimate": 13714,
+    "minEstimate": 8350
+  },
+  {
+    "ticker": "WIPRO",
+    "price": 174,
+    "analysts": 40,
+    "maxEstimate": 271,
+    "avgEstimate": 202.95,
+    "minEstimate": 150
+  },
+  {
+    "ticker": "BAJAJ-AUTO",
+    "price": 9857,
+    "analysts": 39,
+    "maxEstimate": 12600,
+    "avgEstimate": 10975.82,
+    "minEstimate": 8550
+  },
+  {
+    "ticker": "HINDZINC",
+    "price": 528.7,
+    "analysts": 16,
+    "maxEstimate": 868,
+    "avgEstimate": 673.81,
+    "minEstimate": 520
+  },
+  {
+    "ticker": "VEDL",
+    "price": 276.1,
+    "analysts": 10,
+    "maxEstimate": 350,
+    "avgEstimate": 255.89,
+    "minEstimate": 148.67
+  },
+  {
+    "ticker": "DMART",
+    "price": 4187,
+    "analysts": 32,
+    "maxEstimate": 6628,
+    "avgEstimate": 4571.06,
+    "minEstimate": 3100
+  },
+  {
+    "ticker": "IOC",
+    "price": 141.62,
+    "analysts": 32,
+    "maxEstimate": 202,
+    "avgEstimate": 155.91,
+    "minEstimate": 110
+  },
+  {
+    "ticker": "HYUNDAI",
+    "price": 1950.7,
+    "analysts": 28,
+    "maxEstimate": 2842,
+    "avgEstimate": 2211.55,
+    "minEstimate": 1600
+  },
+  {
+    "ticker": "LTIM",
+    "price": 3680.7,
+    "analysts": 41,
+    "maxEstimate": 6200,
+    "avgEstimate": 4651.15,
+    "minEstimate": 3185
+  },
+  {
+    "ticker": "TVSMOTOR",
+    "price": 3626.8,
+    "analysts": 39,
+    "maxEstimate": 4800,
+    "avgEstimate": 3900,
+    "minEstimate": 2280
+  },
+  {
+    "ticker": "DIVISLAB",
+    "price": 6682.5,
+    "analysts": 31,
+    "maxEstimate": 9450,
+    "avgEstimate": 6976.61,
+    "minEstimate": 4486
+  },
+  {
+    "ticker": "BANKBARODA",
+    "price": 260.25,
+    "analysts": 34,
+    "maxEstimate": 375,
+    "avgEstimate": 310.03,
+    "minEstimate": 225
+  },
+  {
+    "ticker": "BPCL",
+    "price": 310.45,
+    "analysts": 32,
+    "maxEstimate": 518,
+    "avgEstimate": 334.97,
+    "minEstimate": 233
+  },
+  {
+    "ticker": "PIDILITIND",
+    "price": 1605.4,
+    "analysts": 20,
+    "maxEstimate": 1915,
+    "avgEstimate": 1633.05,
+    "minEstimate": 1250
+  },
+  {
+    "ticker": "BRITANNIA",
+    "price": 5374,
+    "analysts": 35,
+    "maxEstimate": 7240,
+    "avgEstimate": 6266.86,
+    "minEstimate": 4800
+  },
+  {
+    "ticker": "CHOLAFIN",
+    "price": 1788.5,
+    "analysts": 38,
+    "maxEstimate": 2100,
+    "avgEstimate": 1849.24,
+    "minEstimate": 1495
+  },
+  {
+    "ticker": "PNB",
+    "price": 106.91,
+    "analysts": 19,
+    "maxEstimate": 166,
+    "avgEstimate": 120.42,
+    "minEstimate": 88
+  },
+  {
+    "ticker": "CANBK",
+    "price": 126.64,
+    "analysts": 20,
+    "maxEstimate": 170,
+    "avgEstimate": 150.45,
+    "minEstimate": 103
+  },
+  {
+    "ticker": "TORNTPHARM",
+    "price": 4661.4,
+    "analysts": 26,
+    "maxEstimate": 5423,
+    "avgEstimate": 4915.31,
+    "minEstimate": 4050
+  },
+  {
+    "ticker": "GODREJCP",
+    "price": 1077.2,
+    "analysts": 35,
+    "maxEstimate": 1505,
+    "avgEstimate": 1258.03,
+    "minEstimate": 821
+  },
+  {
+    "ticker": "MOTHERSON",
+    "price": 147.59,
+    "analysts": 25,
+    "maxEstimate": 182,
+    "avgEstimate": 152.16,
+    "minEstimate": 110
+  },
+  {
+    "ticker": "TATAPOWER",
+    "price": 376.4,
+    "analysts": 20,
+    "maxEstimate": 525,
+    "avgEstimate": 439.8,
+    "minEstimate": 310
+  },
+  {
+    "ticker": "JINDALSTEL",
+    "price": 1043.8,
+    "analysts": 31,
+    "maxEstimate": 1450,
+    "avgEstimate": 1283.1,
+    "minEstimate": 595
+  },
+  {
+    "ticker": "BOSCHLTD",
+    "price": 41515,
+    "analysts": 5,
+    "maxEstimate": 48165,
+    "avgEstimate": 41050.2,
+    "minEstimate": 30057
+  },
+  {
+    "ticker": "SIEMENS",
+    "price": 3580.4,
+    "analysts": 25,
+    "maxEstimate": 4275,
+    "avgEstimate": 3695,
+    "minEstimate": 2750
+  },
+  {
+    "ticker": "ABB",
+    "price": 6861,
+    "analysts": 26,
+    "maxEstimate": 8030,
+    "avgEstimate": 6300.35,
+    "minEstimate": 4764
+  },
+  {
+    "ticker": "SHREECEM",
+    "price": 26220,
+    "analysts": 38,
+    "maxEstimate": 31600,
+    "avgEstimate": 27453.85,
+    "minEstimate": 19900
+  },
+  {
+    "ticker": "UNITDSPR",
+    "price": 1373.4,
+    "analysts": 27,
+    "maxEstimate": 1791,
+    "avgEstimate": 1505.15,
+    "minEstimate": 1230
+  },
+  {
+    "ticker": "HAL",
+    "price": 4434,
+    "analysts": 25,
+    "maxEstimate": 6300,
+    "avgEstimate": 5191.96,
+    "minEstimate": 3200
+  },
+  {
+    "ticker": "MAZDOCK",
+    "price": 2555,
+    "analysts": 8,
+    "maxEstimate": 3275,
+    "avgEstimate": 2818.38,
+    "minEstimate": 2100
+  },
+  {
+    "ticker": "ICICIGI",
+    "price": 1761,
+    "analysts": 25,
+    "maxEstimate": 2430,
+    "avgEstimate": 2116.8,
+    "minEstimate": 1490
+  },
+  {
+    "ticker": "ZYDUSLIFE",
+    "price": 1099.8,
+    "analysts": 29,
+    "maxEstimate": 1457,
+    "avgEstimate": 1098.52,
+    "minEstimate": 800
+  },
+  {
+    "ticker": "NAUKRI",
+    "price": 1026.15,
+    "analysts": 21,
+    "maxEstimate": 1571,
+    "avgEstimate": 1294.57,
+    "minEstimate": 955
+  },
+  {
+    "ticker": "INDHOTEL",
+    "price": 720.7,
+    "analysts": 29,
+    "maxEstimate": 1000,
+    "avgEstimate": 806.66,
+    "minEstimate": 676
+  },
+  {
+    "ticker": "HAVELLS",
+    "price": 1186.7,
+    "analysts": 39,
+    "maxEstimate": 1669,
+    "avgEstimate": 1465.87,
+    "minEstimate": 1171
+  },
+  {
+    "ticker": "BAJAJHFL",
+    "price": 88.65,
+    "analysts": 15,
+    "maxEstimate": 125,
+    "avgEstimate": 94.93,
+    "minEstimate": 70
+  }
+]

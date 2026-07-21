@@ -2,7 +2,7 @@ name: fintracker
 description: "FIntracker — Personal finance tracker for managing categories, types, and transactions."
 publish_to: 'none' 
 
-version: 1.0.0+1
+version: 1.0.0+2002
 
 environment:
   sdk: ^3.11.0
@@ -24,6 +24,8 @@ dependencies:
   share_plus: ^10.1.2
   path_provider: ^2.1.5
   intl: ^0.19.0
+  local_auth: ^3.0.1
+  pdf: ^3.12.0
 
 
   
@@ -32,6 +34,7 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
   flutter_flavorizr: ^2.2.3
+  sqflite_common_ffi: ^2.3.3
 flutter:
 
   uses-material-design: true

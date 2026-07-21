@@ -1,0 +1,358 @@
+import 'package:flutter/material.dart';
+import 'package:fintracker/services/pdf/pdf_report_service.dart';
+import 'package:fintracker/models/type_model.dart';
+import 'package:fintracker/models/category_model.dart';
+import 'package:fintracker/controllers/category_controller.dart';
+import 'package:fintracker/ui/widgets/category/category_list_view.dart';
+import 'package:fintracker/ui/screens/category/category_form.dart';
+import 'package:fintracker/controllers/settings_controller.dart';
+import 'package:fintracker/ui/utils/utils.dart';
+import 'package:fintracker/ui/widgets/bulk_actions/show_bulk_op_dialog.dart';
+import 'package:fintracker/ui/widgets/common/entity_detail_layout.dart';
+import 'package:fintracker/ui/widgets/bulk_actions/bulk_selection_actions.dart';
+import 'package:fintracker/ui/utils/multi_select_mixin.dart';
+
+class TypeDetail extends StatefulWidget {
+  final TypeModel type;
+  final SettingsController settingsController;
+
+  const TypeDetail({
+    super.key,
+    required this.type,
+    required this.settingsController,
+  });
+
+  @override
+  State<TypeDetail> createState() => _TypeDetailState();
+}
+
+class _TypeDetailState extends State<TypeDetail>
+    with MultiSelectMixin<CategoryModel> {
+  final CategoryController categoryController = CategoryController();
+  late final ValueNotifier<Future<Map<String, dynamic>>> _dataFutureNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    initMultiSelect();
+    _dataFutureNotifier = ValueNotifier(_fetchCategoriesAndBalances());
+  }
+
+  Future<Map<String, dynamic>> _fetchCategoriesAndBalances() async {
+    final categories = await categoryController.getCategories(
+      typeIds: [widget.type.id!],
+      getActiveOnly: !widget.settingsController.showHiddenItems,
+    );
+    final balances = await categoryController.getBalancesForCategories(
+      categories.map((c) => c.id!).toList(),
+    );
+    // Compute type balance in-memory from already-fetched per-category balances
+    final typeBalance = balances.values.fold<double>(0.0, (sum, b) => sum + b);
+    return {
+      'categories': categories,
+      'balances': balances,
+      'typeBalance': typeBalance,
+    };
+  }
+
+  void _onSelectionChanged(int id) {
+    setState(() {
+      toggleSelection(id);
+    });
+  }
+
+  void _showBulkDeleteDialog(List<int> ids) {
+    showBulkOperationDialog(
+      context: context,
+      title: "Delete Categories",
+      message: "Are you sure you want to delete ${ids.length} categories?",
+      confirmLabel: "Delete",
+      destructive: true,
+      onConfirm: (dialogContext) async {
+        int deleted = 0;
+        int failed = 0;
+        for (var id in ids) {
+          await categoryController.deleteCategoryWithTransactions(id);
+          deleted++;
+        }
+        if (!dialogContext.mounted) return;
+        Navigator.pop(dialogContext);
+        clearSelection();
+        _dataFutureNotifier.value = _fetchCategoriesAndBalances();
+
+        if (failed > 0 && mounted) {
+          showInfoDialog(
+            context: context,
+            title: "Bulk Delete Result",
+            message:
+                "Successfully deleted $deleted categories.\nFailed to delete $failed categories because they have transactions and you don't have cascade delete permission.",
+          );
+        }
+      },
+    );
+  }
+
+  void _showBulkToggleActiveDialog(List<int> ids, bool targetState) {
+    showBulkOperationDialog(
+      context: context,
+      title: targetState ? "Show Categories" : "Hide Categories",
+      message:
+          "Are you sure you want to ${targetState ? 'show' : 'hide'} ${ids.length} categories?",
+      confirmLabel: targetState ? "Show" : "Hide",
+      onConfirm: (dialogContext) async {
+        await categoryController.toggleActive(ids, targetState);
+        if (!dialogContext.mounted) return;
+        Navigator.pop(dialogContext);
+        clearSelection();
+        _dataFutureNotifier.value = _fetchCategoriesAndBalances();
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<Future<Map<String, dynamic>>>(
+      valueListenable: _dataFutureNotifier,
+      builder: (context, future, _) {
+        return FutureBuilder<Map<String, dynamic>>(
+          future: future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Scaffold(
+                body: Center(child: CircularProgressIndicator()),
+              );
+            }
+
+            if (snapshot.hasError) {
+              return Scaffold(
+                body: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          size: 48,
+                          color: Colors.red,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          "Failed to load data",
+                          style: Theme.of(context).textTheme.headlineSmall,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          snapshot.error.toString(),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodyMedium?.copyWith(color: Colors.grey),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: () => setState(() {}),
+                          child: const Text("Retry"),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            final data = snapshot.data ?? {};
+            final categories =
+                (data['categories'] as List<CategoryModel>?) ?? [];
+            final balances = (data['balances'] as Map<int, double>?) ?? {};
+            final typeBalance = (data['typeBalance'] as double?) ?? 0.0;
+
+            return Scaffold(
+              floatingActionButtonLocation:
+                  FloatingActionButtonLocation.startFloat,
+              floatingActionButton: FloatingActionButton(
+                heroTag: 'type_report_fab',
+                mini: true,
+                onPressed: () async {
+                  try {
+                    // Fetch all My Account categories for privacy filtering
+                    final allCategories = await CategoryController()
+                        .getCategories();
+                    final myAccountCategories = allCategories
+                        .where((c) => c.type?.isMyAccount == true)
+                        .toList();
+
+                    await PdfReportService.generateTypeReport(
+                      type: widget.type,
+                      categories: categories,
+                      balances: balances,
+                      typeBalance: typeBalance,
+                      myAccountCategories: myAccountCategories,
+                    );
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Failed to generate report: $e'),
+                        ),
+                      );
+                    }
+                  }
+                },
+                child: const Icon(Icons.picture_as_pdf_rounded),
+              ),
+              body: EntityDetailLayout(
+                title: widget.type.name ?? "N/A",
+                stats: [
+                  QuickStatData(
+                    icon: Icons.psychology_outlined,
+                    label: "Behaviour",
+                    value: widget.type.behaviour?.name.toUpperCase() ?? "N/A",
+                  ),
+                  QuickStatData(
+                    icon: Icons.account_balance_rounded,
+                    label: "Balance of Type",
+                    value: CurrencyFormatter.format(typeBalance),
+                  ),
+                ],
+                listTitle: "Associated Categories",
+                listHeader: isSelectionActive ? _buildSelectionBar() : null,
+                actionButtons: [
+                  _buildActionButton(
+                    context,
+                    icon: Icons.playlist_add_check_rounded,
+                    color: Colors.blue,
+                    tooltip: "Activate All Categories",
+                    onTap: () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (context) => AlertDialog(
+                          title: const Text("Bulk Activate"),
+                          content: const Text(
+                            "Activate all categories for this type?",
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(context, false),
+                              child: const Text("Cancel"),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.pop(context, true),
+                              child: const Text("Activate"),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed == true) {
+                        await categoryController.activateAllCategoriesForType(
+                          widget.type.id!,
+                        );
+                        _dataFutureNotifier.value =
+                            _fetchCategoriesAndBalances();
+                      }
+                    },
+                  ),
+                  ...[
+                    const SizedBox(width: 8),
+                    _buildActionButton(
+                      context,
+                      icon: Icons.add_rounded,
+                      color: Colors.green,
+                      tooltip: "Add Category",
+                      onTap: () async {
+                        final result = await Navigator.push<CategoryModel>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                CategoryForm(initialType: widget.type),
+                          ),
+                        );
+                        if (result != null && mounted) {
+                          _dataFutureNotifier.value =
+                              _fetchCategoriesAndBalances();
+                        }
+                      },
+                    ),
+                  ],
+                ],
+                sliverList: categories.isEmpty
+                    ? const SliverToBoxAdapter(
+                        child: Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(24.0),
+                            child: Text("No categories found for this type"),
+                          ),
+                        ),
+                      )
+                    : SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                          child: CategoryListView(
+                            categories: categories,
+                            balances: balances,
+                            settingsController: widget.settingsController,
+
+                            onRefresh: () {
+                              clearSelection();
+                              _dataFutureNotifier.value =
+                                  _fetchCategoriesAndBalances();
+                            },
+                            selectedIds: selectedIds.cast<int>().toSet(),
+                            onSelectionChanged: _onSelectionChanged,
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                          ),
+                        ),
+                      ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _dataFutureNotifier.dispose();
+    super.dispose();
+  }
+
+  Widget _buildActionButton(
+    BuildContext context, {
+    required IconData icon,
+    required Color color,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: color.withValues(alpha: 0.2)),
+          ),
+          child: Icon(icon, color: color, size: 24),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSelectionBar() {
+    return BulkSelectionActions.buildInlineBar(
+      context,
+      selectedCount: selectedIds.length,
+      onHide: () =>
+          _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), false),
+      onShow: () =>
+          _showBulkToggleActiveDialog(selectedIds.cast<int>().toList(), true),
+      onDelete: () => _showBulkDeleteDialog(selectedIds.cast<int>().toList()),
+      onClose: () => setState(clearSelection),
+    );
+  }
+}
