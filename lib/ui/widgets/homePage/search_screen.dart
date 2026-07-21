@@ -30,6 +30,7 @@ class _SearchScreenState extends State<SearchScreen> {
   List<CategoryModel> _categoryResults = [];
   List<Map<String, dynamic>> _transactionResults = [];
   bool _isLoading = false;
+  String? _errorMessage;
   Timer? _debounceTimer;
   late final ValueNotifier<int> _uiRefresh;
 
@@ -39,31 +40,45 @@ class _SearchScreenState extends State<SearchScreen> {
     _uiRefresh = ValueNotifier<int>(0);
   }
 
-  void _performSearch(String query) async {
-    if (query.trim().isEmpty) {
+  bool get _isTransactionSearch =>
+      widget.initialSearchContext.toLowerCase() == 'transactions';
+
+  void _refreshUi() {
+    if (mounted) {
+      _uiRefresh.value++;
+    }
+  }
+
+  Future<void> _performSearch(String query) async {
+    final trimmedQuery = query.trim();
+
+    if (trimmedQuery.isEmpty) {
       if (mounted) {
         _categoryResults = [];
         _transactionResults = [];
         _isLoading = false;
-        _uiRefresh.value++;
+        _errorMessage = null;
+        _refreshUi();
       }
       return;
     }
+
     _isLoading = true;
-    _uiRefresh.value++;
+    _errorMessage = null;
+    _refreshUi();
 
     try {
       List<CategoryModel> categories = [];
       List<Map<String, dynamic>> transactions = [];
 
-      if (widget.initialSearchContext == 'Categories') {
-        categories = await _categoryController.searchCategories(
-          query,
+      if (_isTransactionSearch) {
+        transactions = await _transactionController.searchTransactions(
+          trimmedQuery,
           getActiveOnly: !widget.settingsController.showHiddenItems,
         );
-      } else if (widget.initialSearchContext == 'Transactions') {
-        transactions = await _transactionController.searchTransactions(
-          query,
+      } else {
+        categories = await _categoryController.searchCategories(
+          trimmedQuery,
           getActiveOnly: !widget.settingsController.showHiddenItems,
         );
       }
@@ -72,17 +87,21 @@ class _SearchScreenState extends State<SearchScreen> {
         _categoryResults = categories;
         _transactionResults = transactions;
         _isLoading = false;
-        _uiRefresh.value++;
+        _refreshUi();
       }
     } catch (e) {
       if (mounted) {
         _isLoading = false;
-        _uiRefresh.value++;
+        _categoryResults = [];
+        _transactionResults = [];
+        _errorMessage = 'Search failed: $e';
+        _refreshUi();
       }
     }
   }
 
   void _onSearchChanged(String query) {
+    _refreshUi();
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 300), () {
       _performSearch(query);
@@ -251,6 +270,10 @@ class _SearchScreenState extends State<SearchScreen> {
         style: const TextStyle(fontFamily: 'Outfit', fontSize: 16),
         textInputAction: TextInputAction.search,
         onChanged: _onSearchChanged,
+        onSubmitted: (query) {
+          _debounceTimer?.cancel();
+          _performSearch(query);
+        },
       ),
       actions: [
         if (_searchController.text.isNotEmpty)
@@ -283,6 +306,10 @@ class _SearchScreenState extends State<SearchScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
+    if (_errorMessage != null) {
+      return _buildStatusMessage(context, _errorMessage!);
+    }
+
     final query = _searchController.text.trim();
     if (query.isEmpty) {
       return _buildStatusMessage(context, 'Search $contextLabel');
@@ -309,9 +336,9 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     final bool hasResults =
         _categoryResults.isNotEmpty || _transactionResults.isNotEmpty;
-    final String contextLabel = widget.initialSearchContext == 'Categories'
-        ? 'categories...'
-        : 'transactions...';
+    final String contextLabel = _isTransactionSearch
+        ? 'transactions...'
+        : 'categories...';
 
     return ValueListenableBuilder<int>(
       valueListenable: _uiRefresh,

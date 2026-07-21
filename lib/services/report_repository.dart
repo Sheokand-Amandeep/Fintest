@@ -73,20 +73,36 @@ class ReportRepository {
     final Database db = await DatabaseService.database;
     final placeholders = List.filled(categoryIds.length, '?').join(', ');
     final params = [
-      ...categoryIds,
-      ...categoryIds,
-      ...categoryIds,
-      ...categoryIds,
-      ...categoryIds,
-      ...categoryIds,
+      ...categoryIds, // toCategoryId IN   (totalInflow)
+      ...categoryIds, // fromCategoryId NOT IN (totalInflow)
+      ...categoryIds, // fromCategoryId IN  (totalOutflow)
+      ...categoryIds, // toCategoryId NOT IN  (totalOutflow)
+      ...categoryIds, // toCategoryId IN   (inflowCount)
+      ...categoryIds, // fromCategoryId NOT IN (inflowCount)
+      ...categoryIds, // fromCategoryId IN  (outflowCount)
+      ...categoryIds, // toCategoryId NOT IN  (outflowCount)
+      ...categoryIds, // WHERE fromCategoryId IN
+      ...categoryIds, // WHERE toCategoryId IN
     ];
 
+    // FIX: Exclude internal transfers (both sides in this type) to avoid
+    // double-counting the same transaction as both an inflow and an outflow.
+    // An "inflow" is money entering from OUTSIDE this type.
+    // An "outflow" is money leaving TO OUTSIDE this type.
     final result = await db.rawQuery('''
       SELECT
-        COALESCE(SUM(CASE WHEN t.toCategoryId IN ($placeholders) THEN t.amount ELSE 0 END), 0) AS totalInflow,
-        COALESCE(SUM(CASE WHEN t.fromCategoryId IN ($placeholders) THEN t.amount ELSE 0 END), 0) AS totalOutflow,
-        COALESCE(SUM(CASE WHEN t.toCategoryId IN ($placeholders) THEN 1 ELSE 0 END), 0) AS inflowCount,
-        COALESCE(SUM(CASE WHEN t.fromCategoryId IN ($placeholders) THEN 1 ELSE 0 END), 0) AS outflowCount
+        COALESCE(SUM(CASE WHEN t.toCategoryId IN ($placeholders)
+                            AND t.fromCategoryId NOT IN ($placeholders)
+                        THEN t.amount ELSE 0 END), 0) AS totalInflow,
+        COALESCE(SUM(CASE WHEN t.fromCategoryId IN ($placeholders)
+                            AND t.toCategoryId NOT IN ($placeholders)
+                        THEN t.amount ELSE 0 END), 0) AS totalOutflow,
+        COALESCE(SUM(CASE WHEN t.toCategoryId IN ($placeholders)
+                            AND t.fromCategoryId NOT IN ($placeholders)
+                        THEN 1 ELSE 0 END), 0) AS inflowCount,
+        COALESCE(SUM(CASE WHEN t.fromCategoryId IN ($placeholders)
+                            AND t.toCategoryId NOT IN ($placeholders)
+                        THEN 1 ELSE 0 END), 0) AS outflowCount
       FROM transactions t
       WHERE t.isActive = 1
         AND (t.fromCategoryId IN ($placeholders) OR t.toCategoryId IN ($placeholders))

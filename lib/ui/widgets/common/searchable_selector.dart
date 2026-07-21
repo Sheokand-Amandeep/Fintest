@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 class SearchableSelector<T> extends StatefulWidget {
   final List<T> items;
+  final List<T>? searchItems;
   final String title;
   final String hintText;
   final String Function(T) itemTitle;
@@ -16,6 +17,7 @@ class SearchableSelector<T> extends StatefulWidget {
   const SearchableSelector({
     super.key,
     required this.items,
+    this.searchItems,
     required this.title,
     this.hintText = "Search...",
     required this.itemTitle,
@@ -34,6 +36,7 @@ class SearchableSelector<T> extends StatefulWidget {
   static Future<void> show<T>({
     required BuildContext context,
     required List<T> items,
+    List<T>? searchItems,
     required String title,
     String hintText = "Search...",
     required String Function(T) itemTitle,
@@ -55,6 +58,7 @@ class SearchableSelector<T> extends StatefulWidget {
         expand: false,
         builder: (context, scrollController) => SearchableSelector<T>(
           items: items,
+          searchItems: searchItems,
           title: title,
           hintText: hintText,
           itemTitle: itemTitle,
@@ -95,8 +99,8 @@ class _SearchableSelectorState<T> extends State<SearchableSelector<T>> {
   void didUpdateWidget(covariant SearchableSelector<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.items != widget.items ||
+        oldWidget.searchItems != widget.searchItems ||
         oldWidget.itemTitle != widget.itemTitle) {
-      _searchableItems = _buildSearchableItems(widget.items);
       _filterItems();
     }
   }
@@ -112,7 +116,11 @@ class _SearchableSelectorState<T> extends State<SearchableSelector<T>> {
   }
 
   void _filterItems() {
-    final query = _searchController.text.toLowerCase();
+    final query = _searchController.text.trim().toLowerCase();
+    final sourceItems = query.isEmpty
+        ? widget.items
+        : (widget.searchItems ?? widget.items);
+    _searchableItems = _buildSearchableItems(sourceItems);
     _filteredNotifier.value = [
       for (final item in _searchableItems)
         if (item.normalizedTitle.contains(query)) item.item,

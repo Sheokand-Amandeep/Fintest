@@ -10,6 +10,7 @@ import 'package:fintracker/ui/widgets/transaction/selector_card.dart';
 import 'package:fintracker/ui/widgets/transaction/category_item.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fintracker/ui/utils/transaction_utils.dart';
+import 'package:fintracker/ui/widgets/transaction/calculator_keyboard.dart';
 
 class TransactionForm extends StatefulWidget {
   final TransactionModel? transaction;
@@ -82,6 +83,7 @@ class _TransactionFormState extends State<TransactionForm> {
   DateTime selectedDate = DateTime.now();
   bool isActive = true;
   bool isFromOnLeft = true;
+  String? _amountExpression;
   late final ValueNotifier<int> _uiRefresh;
 
   bool get isEditing => widget.transaction != null;
@@ -98,7 +100,9 @@ class _TransactionFormState extends State<TransactionForm> {
 
   bool get isFormValid {
     final amountText = amountController.text.replaceAll(',', '');
-    final amount = double.tryParse(amountText) ?? 0.0;
+    final parsedDouble =
+        double.tryParse(amountText) ?? evaluateMathExpression(amountText);
+    final amount = parsedDouble ?? 0.0;
 
     bool isValid =
         amount > 0.005 &&
@@ -123,8 +127,33 @@ class _TransactionFormState extends State<TransactionForm> {
     super.initState();
     _initializeData();
     amountController.addListener(_onAmountChanged);
+    amountFocus.addListener(_onAmountFocusChanged);
     _focusAmountField();
     _uiRefresh = ValueNotifier<int>(0);
+  }
+
+  void _onAmountFocusChanged() {
+    _uiRefresh.value++;
+    if (amountFocus.hasFocus) {
+      if (_amountExpression != null && _amountExpression!.isNotEmpty) {
+        amountController.text = _amountExpression!;
+      }
+    } else {
+      final currentText = amountController.text.trim();
+      if (currentText.isEmpty) {
+        _amountExpression = null;
+      } else {
+        _amountExpression = currentText;
+        final evaluated = evaluateMathExpression(currentText);
+        if (evaluated != null) {
+          if (evaluated == evaluated.toInt()) {
+            amountController.text = evaluated.toInt().toString();
+          } else {
+            amountController.text = evaluated.toString();
+          }
+        }
+      }
+    }
   }
 
   void _focusAmountField() {
@@ -478,18 +507,22 @@ class _TransactionFormState extends State<TransactionForm> {
   Future<void> saveTransaction() async {
     final colorScheme = Theme.of(context).colorScheme;
     final amountText = amountController.text.replaceAll(',', '');
+    final evaluated =
+        double.tryParse(amountText) ?? evaluateMathExpression(amountText);
+    final amountStr = evaluated != null ? evaluated.toString() : amountText;
 
     try {
       await transactionController.prepareAndSave(
         isEditing: isEditing,
         oldTransaction: widget.transaction,
-        amountStr: amountText,
+        amountStr: amountStr,
         description: descriptionController.text,
         fromCategoryId: selectedFromCategoryId,
         toCategoryId: selectedToCategoryId,
         date: selectedDate,
         isActive: isActive,
       );
+      _amountExpression = null;
 
       if (!mounted) return;
       Navigator.pop(context, true);
@@ -527,24 +560,92 @@ class _TransactionFormState extends State<TransactionForm> {
             color: colorScheme.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildHeader(context),
-                const SizedBox(height: 24),
-                _buildAmountAndDateRow(context),
-                const SizedBox(height: 12),
-                _buildCategorySelection(context),
-                const SizedBox(height: 24),
-                _buildDescriptionField(context),
-                const SizedBox(height: 32),
-                _buildSaveButton(context),
-                const SizedBox(height: 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 24, top: 20, right: 24),
+                child: _buildHeader(context),
+              ),
+              const SizedBox(height: 24),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildAmountAndDateRow(context),
+                      const SizedBox(height: 12),
+                      _buildCategorySelection(context),
+                      const SizedBox(height: 24),
+                      _buildDescriptionField(context),
+                      const SizedBox(height: 32),
+                      _buildSaveButton(context),
+                      const SizedBox(height: 20),
+                    ],
+                  ),
+                ),
+              ),
+              if (amountFocus.hasFocus) ...[
+                CalculatorKeyboard(
+                  onKeyPressed: (key) {
+                    final text = amountController.text;
+                    final selection = amountController.selection;
+
+                    int start = selection.start;
+                    int end = selection.end;
+                    if (start < 0) {
+                      start = text.length;
+                      end = text.length;
+                    }
+
+                    final newText = text.replaceRange(start, end, key);
+                    amountController.text = newText;
+
+                    amountController.selection = TextSelection.collapsed(
+                      offset: start + key.length,
+                    );
+                  },
+                  onClear: () {
+                    amountController.clear();
+                  },
+                  onBackspace: () {
+                    final text = amountController.text;
+                    final selection = amountController.selection;
+                    if (text.isEmpty) return;
+
+                    int start = selection.start;
+                    int end = selection.end;
+                    if (start < 0) {
+                      start = text.length;
+                      end = text.length;
+                    }
+
+                    if (start == end) {
+                      if (start > 0) {
+                        final newText = text.replaceRange(start - 1, start, '');
+                        amountController.text = newText;
+                        amountController.selection = TextSelection.collapsed(
+                          offset: start - 1,
+                        );
+                      }
+                    } else {
+                      final newText = text.replaceRange(start, end, '');
+                      amountController.text = newText;
+                      amountController.selection = TextSelection.collapsed(
+                        offset: start,
+                      );
+                    }
+                  },
+                  onDone: () {
+                    amountFocus.unfocus();
+                    _jumpToNextEmptyField();
+                    // FocusScope.of(context).requestFocus(fromFocus);
+                  },
+                ),
               ],
-            ),
+            ],
           ),
         );
       },
@@ -602,7 +703,7 @@ class _TransactionFormState extends State<TransactionForm> {
             controller: amountController,
             focusNode: amountFocus,
             autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: TextInputType.none,
             textInputAction: TextInputAction.next,
             onSubmitted: (_) => _jumpToNextEmptyField(),
             style: Theme.of(context).textTheme.displayLarge?.copyWith(
@@ -797,7 +898,10 @@ class _TransactionFormState extends State<TransactionForm> {
     final cat = selectedId != null ? _findCategory(selectedId) : null;
 
     final amountText = amountController.text.replaceAll(',', '');
-    final amount = double.tryParse(amountText) ?? 0.0;
+    final amount =
+        double.tryParse(amountText) ??
+        evaluateMathExpression(amountText) ??
+        0.0;
 
     return CategoryItem(
       category: cat,
@@ -814,6 +918,7 @@ class _TransactionFormState extends State<TransactionForm> {
 
   @override
   void dispose() {
+    amountFocus.removeListener(_onAmountFocusChanged);
     amountController.dispose();
     descriptionController.dispose();
     amountFocus.dispose();
@@ -822,5 +927,99 @@ class _TransactionFormState extends State<TransactionForm> {
     descFocus.dispose();
     _uiRefresh.dispose();
     super.dispose();
+  }
+}
+
+double? evaluateMathExpression(String input) {
+  final clean = input.replaceAll(' ', '').replaceAll(',', '');
+  if (clean.isEmpty) return null;
+
+  int pos = 0;
+
+  late final double Function() parseExpression;
+  late final double Function() parseTerm;
+  late final double Function() parseFactor;
+
+  parseExpression = () {
+    double result = parseTerm();
+    while (pos < clean.length) {
+      final op = clean[pos];
+      if (op == '+' || op == '-') {
+        pos++;
+        final nextTerm = parseTerm();
+        if (op == '+') {
+          result += nextTerm;
+        } else {
+          result -= nextTerm;
+        }
+      } else {
+        break;
+      }
+    }
+    return result;
+  };
+
+  parseTerm = () {
+    double result = parseFactor();
+    while (pos < clean.length) {
+      final op = clean[pos];
+      if (op == '*' || op == '/') {
+        pos++;
+        final nextFactor = parseFactor();
+        if (op == '*') {
+          result *= nextFactor;
+        } else {
+          if (nextFactor == 0) throw Exception("Division by zero");
+          result /= nextFactor;
+        }
+      } else {
+        break;
+      }
+    }
+    return result;
+  };
+
+  parseFactor = () {
+    double val;
+    if (pos < clean.length && clean[pos] == '(') {
+      pos++; // consume '('
+      val = parseExpression();
+      if (pos < clean.length && clean[pos] == ')') {
+        pos++; // consume ')'
+      }
+    } else {
+      final start = pos;
+      if (pos < clean.length && (clean[pos] == '-' || clean[pos] == '+')) {
+        pos++;
+      }
+      while (pos < clean.length &&
+          ((clean[pos].codeUnitAt(0) >= 48 && clean[pos].codeUnitAt(0) <= 57) ||
+              clean[pos] == '.')) {
+        pos++;
+      }
+      if (start == pos) {
+        throw Exception("Expected number");
+      }
+      final numStr = clean.substring(start, pos);
+      final parsed = double.tryParse(numStr);
+      if (parsed == null) throw Exception("Invalid number: $numStr");
+      val = parsed;
+    }
+
+    while (pos < clean.length && clean[pos] == '%') {
+      pos++;
+      val = val / 100.0;
+    }
+    return val;
+  };
+
+  try {
+    final result = parseExpression();
+    if (pos < clean.length) {
+      throw Exception("Unexpected characters");
+    }
+    return result;
+  } catch (_) {
+    return null;
   }
 }
