@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
@@ -23,11 +24,20 @@ class DatabaseService {
     return _database!;
   }
 
-  /// Testing helper: allow tests to inject an in-memory database.
-  ///
-  /// This is useful for unit testing database-dependent logic without affecting the actual file.
+  @visibleForTesting
   static Future<void> setTestDatabase(Database db) async {
     _database = db;
+  }
+
+  @visibleForTesting
+  static Future<void> createSchemaForTesting(Database db) async {
+    await db.execute('PRAGMA foreign_keys = ON');
+    await _onCreate(db, _databaseVersion);
+  }
+
+  @visibleForTesting
+  static void clearDatabaseForTesting() {
+    _database = null;
   }
 
   /// Initializes the SQLite database.
@@ -143,6 +153,11 @@ class DatabaseService {
     int oldVersion,
     int newVersion,
   ) async {
-    await _createIndexes(db);
+    for (var version = oldVersion + 1; version <= newVersion; version++) {
+      switch (version) {
+        case 2:
+          await _createIndexes(db);
+      }
+    }
   }
 }

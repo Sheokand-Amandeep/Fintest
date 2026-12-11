@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
-import 'package:fintracker/services/pdf/pdf_report_service.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:fintracker/services/csv_service.dart';
 import 'package:fintracker/controllers/category_controller.dart';
 import 'package:fintracker/models/category_model.dart';
 import 'package:fintracker/ui/utils/category_balance_scope.dart';
@@ -376,34 +376,37 @@ class _CategoryDetailState extends State<CategoryDetail>
                         ],
                       ),
               ),
+              floatingActionButtonLocation:
+                  FloatingActionButtonLocation.startFloat,
               floatingActionButton: FloatingActionButton(
                 heroTag: 'category_report_fab',
+                mini: true,
+                tooltip: 'Export CSV',
                 onPressed: () async {
                   try {
-                    // Fetch all My Account categories for privacy filtering
                     final allCategories = await CategoryController()
                         .getCategories();
-                    final myAccountCategories = allCategories
-                        .where((c) => c.type?.isMyAccount == true)
-                        .toList();
+                    final catNames = {
+                      for (final c in allCategories)
+                        if (c.id != null) c.id!: c.name ?? ''
+                    };
 
-                    await PdfReportService.generateCategoryReport(
+                    await CsvService.exportCategoryTransactionsCsv(
                       category: widget.category,
-                      displayBalance: displayBalance,
                       transactions: transactions,
-                      myAccountCategories: myAccountCategories,
+                      categoryNames: catNames,
                     );
                   } catch (e) {
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('Failed to generate report: $e'),
+                          content: Text('Failed to export CSV: $e'),
                         ),
                       );
                     }
                   }
                 },
-                child: const Icon(Icons.picture_as_pdf),
+                child: const Icon(Icons.file_download_outlined),
               ),
             );
           },

@@ -204,19 +204,43 @@ class TransactionController {
     String query, {
     bool getActiveOnly = false,
   }) async {
-    final db = await DatabaseService.database;
-    final String searchPattern = '%$query%';
-    final double? queryAmount = double.tryParse(query);
+    final trimmedQuery = query.trim();
+    if (trimmedQuery.isEmpty) return [];
 
-    // OPTIMIZATION: Structured conditions into an array cleaner syntax mapping
+    final db = await DatabaseService.database;
+    final String searchPattern = '%$trimmedQuery%';
+    final double? queryAmount = double.tryParse(trimmedQuery);
+
     final conditions = <String>[
       if (queryAmount != null)
-        "(t.description LIKE ? OR fc.name LIKE ? OR tc.name LIKE ? OR t.amount = ?)"
+        '''(
+          t.description LIKE ? OR
+          fc.name LIKE ? OR
+          tc.name LIKE ? OR
+          ft.name LIKE ? OR
+          tt.name LIKE ? OR
+          t.date LIKE ? OR
+          t.amount = ?
+        )'''
       else
-        "(t.description LIKE ? OR fc.name LIKE ? OR tc.name LIKE ?)",
+        '''(
+          t.description LIKE ? OR
+          fc.name LIKE ? OR
+          tc.name LIKE ? OR
+          ft.name LIKE ? OR
+          tt.name LIKE ? OR
+          t.date LIKE ?
+        )''',
     ];
 
-    final args = <dynamic>[searchPattern, searchPattern, searchPattern];
+    final args = <dynamic>[
+      searchPattern,
+      searchPattern,
+      searchPattern,
+      searchPattern,
+      searchPattern,
+      searchPattern,
+    ];
     if (queryAmount != null) args.add(queryAmount);
 
     if (getActiveOnly) {

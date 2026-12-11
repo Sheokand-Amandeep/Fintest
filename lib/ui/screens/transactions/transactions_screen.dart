@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:fintracker/controllers/transactions_controller.dart';
 import 'package:fintracker/ui/screens/transactions/transactions_form.dart';
 import 'package:fintracker/controllers/settings_controller.dart';

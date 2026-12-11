@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A reusable dismissible card widget with common patterns for edit and toggle actions.
 /// Used across category and transaction list views to reduce code duplication.
@@ -69,8 +69,9 @@ class DismissibleCard extends StatelessWidget {
             ),
           ),
           color: isSelected
-              ? (selectionColor ?? Theme.of(context).primaryColor)
-                  .withValues(alpha: 0.05)
+              ? (selectionColor ?? Theme.of(context).primaryColor).withValues(
+                  alpha: 0.05,
+                )
               : null,
           child: InkWell(
             onTap: onTap,

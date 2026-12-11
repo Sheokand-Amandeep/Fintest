@@ -1,13 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:fintracker/ui/widgets/homePage/search_screen.dart';
 import 'package:fintracker/controllers/settings_controller.dart';
-
 import 'package:fintracker/ui/utils/utils.dart';
 
 class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
-  static const String pnlTab = 'PNL';
-  static const String balanceTab = 'Balance';
-
   final VoidCallback onMenuPressed;
   final SettingsController settingsController;
   final String activeTab;
@@ -54,24 +50,24 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       actions: [
         ...extraActions,
-          Padding(
-            padding: const EdgeInsets.only(right: 8.0),
-            child: IconButton(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => SearchScreen(
-                      settingsController: settingsController,
-                      initialSearchContext: activeTab,
-                    ),
+        Padding(
+          padding: const EdgeInsets.only(right: 8.0),
+          child: IconButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SearchScreen(
+                    settingsController: settingsController,
+                    initialSearchContext: activeTab,
                   ),
-                );
-              },
-              icon: const Icon(Icons.search_rounded, size: 26),
-              tooltip: "Search",
-            ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.search_rounded, size: 26),
+            tooltip: "Search",
           ),
+        ),
       ],
     );
   }
@@ -82,24 +78,27 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   String _displayTitleForTab(String tab) {
     final now = DateTime.now();
 
-    if (tab == pnlTab) {
+    if (tab == 'Categories' || tab == 'PNL') {
       final pnlMonth = settingsController.pnlMonth;
       final isCurrentMonth =
           pnlMonth.month == now.month && pnlMonth.year == now.year;
-      if (isCurrentMonth) return tab;
+      final baseName = tab == 'PNL' ? 'Categories' : tab;
+      if (isCurrentMonth) return baseName;
 
       final monthStr = monthNames[pnlMonth.month - 1];
       if (pnlMonth.year != now.year) {
-        return "$tab ($monthStr ${pnlMonth.year.toString().substring(2)})";
+        return "$baseName ($monthStr ${pnlMonth.year.toString().substring(2)})";
       }
-      return "$tab ($monthStr)";
+      return "$baseName ($monthStr)";
     }
 
-    if (tab == balanceTab) {
+    if (tab == 'Accounts' || tab == 'Balance') {
+      final baseName = tab == 'Balance' ? 'Accounts' : tab;
       final balanceDate = settingsController.balanceDate;
       if (!DateUtils.isSameDay(balanceDate, now)) {
-        return "${balanceDate.day} ${monthNames[balanceDate.month - 1]}";
+        return "$baseName (${balanceDate.day} ${monthNames[balanceDate.month - 1]})";
       }
+      return baseName;
     }
 
     return tab;

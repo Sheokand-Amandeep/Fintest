@@ -1,95 +1,99 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class NavTab {
   final String label;
   final IconData icon;
+  final IconData? activeIcon;
 
-  const NavTab({required this.label, required this.icon});
+  const NavTab({
+    required this.label,
+    required this.icon,
+    this.activeIcon,
+  });
 }
 
 class BottomNavBar extends StatelessWidget {
-  static const double _height = 75;
-  static const double _tabWidth = 120;
+  static const double _height = 68;
 
   final String activeTab;
   final List<NavTab> tabs;
   final ValueChanged<int> onTap;
-  final void Function(int oldIndex, int newIndex) onReorder;
 
   const BottomNavBar({
     super.key,
     required this.activeTab,
     required this.tabs,
     required this.onTap,
-    required this.onReorder,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       height: _height,
       decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
+        color: isDark ? colorScheme.surface : Colors.white,
+        border: Border(
+          top: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+            width: 1,
+          ),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            offset: const Offset(0, -5),
-            blurRadius: 10,
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+            offset: const Offset(0, -3),
+            blurRadius: 8,
           ),
         ],
       ),
-      child: ReorderableListView.builder(
-        scrollDirection: Axis.horizontal,
-        onReorder: onReorder,
-        itemCount: tabs.length,
-        proxyDecorator: (widget, index, animation) {
-          return Material(color: Colors.transparent, child: widget);
-        },
-        itemBuilder: (context, index) {
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: List.generate(tabs.length, (index) {
           final tab = tabs[index];
           final isActive = activeTab == tab.label;
 
-          return GestureDetector(
-            key: ValueKey(tab.label),
-            onTap: () => onTap(index),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              width: _tabWidth,
-              margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              decoration: BoxDecoration(
-                color: isActive
-                    ? colorScheme.primary.withValues(alpha: 0.1)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
-              ),
+          return Expanded(
+            child: InkWell(
+              onTap: () => onTap(index),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    tab.icon,
-                    size: 24,
-                    color: isActive ? colorScheme.primary : Colors.grey[400],
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: isActive
+                          ? colorScheme.primary.withValues(alpha: 0.12)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Icon(
+                      isActive ? (tab.activeIcon ?? tab.icon) : tab.icon,
+                      size: 22,
+                      color: isActive ? colorScheme.primary : colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                    ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
                   Text(
                     tab.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: 'Outfit',
-                      fontSize: 12,
+                      fontSize: 11,
                       fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
-                      color: isActive ? colorScheme.primary : Colors.grey[400],
+                      color: isActive ? colorScheme.primary : colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                     ),
                   ),
                 ],
               ),
             ),
           );
-        },
+        }),
       ),
     );
   }
