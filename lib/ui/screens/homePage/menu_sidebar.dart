@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:fintracker/controllers/theme_controller.dart';
 import 'package:fintracker/controllers/settings_controller.dart';
 import 'package:fintracker/services/excel_service.dart';
-import 'package:fintracker/ui/screens/homePage/app_notes_screen.dart';
 import 'package:fintracker/ui/screens/type/types_screen.dart';
 
 class MenuSidebar extends StatelessWidget {
@@ -109,20 +108,7 @@ class MenuSidebar extends StatelessWidget {
                     onChanged: (val) =>
                         settingsController.setShowHiddenItems(val),
                   ),
-                  _buildMenuItem(
-                    context,
-                    icon: Icons.note_alt_outlined,
-                    title: "App Notes",
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const AppNotesScreen(),
-                        ),
-                      );
-                    },
-                  ),
+
                   _buildHeader("Data Management"),
                   _buildMenuItem(
                     context,
@@ -133,8 +119,9 @@ class MenuSidebar extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) =>
-                              TypesScreen(settingsController: settingsController),
+                          builder: (context) => TypesScreen(
+                            settingsController: settingsController,
+                          ),
                         ),
                       );
                     },

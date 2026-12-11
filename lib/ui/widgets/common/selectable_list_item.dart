@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A base widget for selectable list items with common patterns.
 /// Provides selection state visualization and tap/long-press handling.
@@ -52,11 +52,7 @@ class SelectableListItem extends StatelessWidget {
               if (isSelected)
                 Padding(
                   padding: const EdgeInsets.only(left: 12, right: 8),
-                  child: Icon(
-                    Icons.check_circle,
-                    color: color,
-                    size: 20,
-                  ),
+                  child: Icon(Icons.check_circle, color: color, size: 20),
                 ),
               Expanded(child: child),
             ],

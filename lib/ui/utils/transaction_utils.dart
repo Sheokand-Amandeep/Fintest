@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:fintracker/ui/utils/utils.dart'; // Ensure AppColors is here
 
 /// Utility functions for transaction-related operations including color calculation
@@ -78,5 +78,95 @@ class TransactionUtils {
   static String getMonthYearKey(DateTime date) {
     final yearShort = (date.year % 100).toString().padLeft(2, '0');
     return "${getMonthName(date.month)} $yearShort";
+  }
+
+  /// Evaluates simple arithmetic expressions like "100 + 50 * 2" or "250 - 10%".
+  static double? evaluateMathExpression(String input) {
+    final clean = input.replaceAll(' ', '').replaceAll(',', '');
+    if (clean.isEmpty) return null;
+
+    int pos = 0;
+    late final double Function() parseExpression;
+    late final double Function() parseTerm;
+    late final double Function() parseFactor;
+
+    parseExpression = () {
+      double result = parseTerm();
+      while (pos < clean.length) {
+        final op = clean[pos];
+        if (op == '+' || op == '-') {
+          pos++;
+          final nextTerm = parseTerm();
+          if (op == '+') {
+            result += nextTerm;
+          } else {
+            result -= nextTerm;
+          }
+        } else {
+          break;
+        }
+      }
+      return result;
+    };
+
+    parseTerm = () {
+      double result = parseFactor();
+      while (pos < clean.length) {
+        final op = clean[pos];
+        if (op == '*' || op == '/') {
+          pos++;
+          final nextFactor = parseFactor();
+          if (op == '*') {
+            result *= nextFactor;
+          } else {
+            if (nextFactor == 0) throw Exception("Division by zero");
+            result /= nextFactor;
+          }
+        } else {
+          break;
+        }
+      }
+      return result;
+    };
+
+    parseFactor = () {
+      double val;
+      if (pos < clean.length && clean[pos] == '(') {
+        pos++;
+        val = parseExpression();
+        if (pos < clean.length && clean[pos] == ')') {
+          pos++;
+        }
+      } else {
+        final start = pos;
+        if (pos < clean.length && (clean[pos] == '-' || clean[pos] == '+')) {
+          pos++;
+        }
+        while (pos < clean.length &&
+            ((clean[pos].codeUnitAt(0) >= 48 && clean[pos].codeUnitAt(0) <= 57) ||
+                clean[pos] == '.')) {
+          pos++;
+        }
+        if (start == pos) throw Exception("Expected number");
+        final numStr = clean.substring(start, pos);
+        final parsed = double.tryParse(numStr);
+        if (parsed == null) throw Exception("Invalid number: $numStr");
+        val = parsed;
+      }
+
+      while (pos < clean.length && clean[pos] == '%') {
+        pos++;
+        val = val / 100.0;
+      }
+      return val;
+    };
+
+    try {
+      final result = parseExpression();
+      if (pos < clean.length) return null;
+      return result;
+    } catch (_) {
+      return null;
+    }
   }
 }

@@ -1,16 +1,14 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:intl/intl.dart';
 import 'package:fintracker/controllers/transactions_controller.dart';
-import 'package:fintracker/models/transactions_model.dart';
-import 'package:fintracker/models/type_model.dart';
 import 'package:fintracker/controllers/category_controller.dart';
+import 'package:fintracker/models/transactions_model.dart';
 import 'package:fintracker/models/category_model.dart';
-import 'package:fintracker/ui/screens/category/category_form.dart';
-import 'package:fintracker/ui/widgets/common/searchable_selector.dart';
-import 'package:fintracker/ui/widgets/transaction/selector_card.dart';
-import 'package:fintracker/ui/widgets/transaction/category_item.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:fintracker/models/type_model.dart';
 import 'package:fintracker/ui/utils/transaction_utils.dart';
-import 'package:fintracker/ui/widgets/transaction/calculator_keyboard.dart';
+import 'package:fintracker/ui/widgets/common/searchable_selector.dart';
+
+enum TransactionType { expense, income, transfer }
 
 class TransactionForm extends StatefulWidget {
   final TransactionModel? transaction;
@@ -30,7 +28,6 @@ class TransactionForm extends StatefulWidget {
 
   static Future<bool?> show(
     BuildContext context, {
-
     TransactionModel? transaction,
     int? initialFromCategoryId,
     int? initialToCategoryId,
@@ -61,482 +58,302 @@ class TransactionForm extends StatefulWidget {
 }
 
 class _TransactionFormState extends State<TransactionForm> {
-  final TransactionController transactionController = TransactionController();
-  final CategoryController categoryController = CategoryController();
-  final TextEditingController amountController = TextEditingController();
-  final TextEditingController descriptionController = TextEditingController();
+  final TransactionController _txController = TransactionController();
+  final CategoryController _catController = CategoryController();
 
-  final FocusNode amountFocus = FocusNode();
-  final FocusNode fromFocus = FocusNode();
-  final FocusNode toFocus = FocusNode();
-  final FocusNode descFocus = FocusNode();
+  final TextEditingController _amountController = TextEditingController();
+  final TextEditingController _descController = TextEditingController();
+  final FocusNode _amountFocus = FocusNode();
 
-  double? _currentFromBalance;
-  double? _currentToBalance;
+  TransactionType _type = TransactionType.expense;
+  DateTime _selectedDate = DateTime.now();
 
-  List<CategoryModel> toCategories = [];
-  List<CategoryModel> fromCategories = [];
+  List<CategoryModel> _accounts = [];
+  List<CategoryModel> _expenseCategories = [];
+  List<CategoryModel> _incomeCategories = [];
+  Map<int, double> _accountBalances = {};
 
-  int? selectedFromCategoryId;
-  int? selectedToCategoryId;
+  CategoryModel? _selectedAccount;
+  CategoryModel? _selectedCategory;
+  CategoryModel? _selectedToAccount;
 
-  DateTime selectedDate = DateTime.now();
-  bool isActive = true;
-  bool isFromOnLeft = true;
-  String? _amountExpression;
-  late final ValueNotifier<int> _uiRefresh;
+  bool _isLoading = true;
+  bool _isSaving = false;
 
-  bool get isEditing => widget.transaction != null;
-
-  CategoryModel? _findCategory(int id) {
-    for (final c in fromCategories) {
-      if (c.id == id) return c;
-    }
-    for (final c in toCategories) {
-      if (c.id == id) return c;
-    }
-    return null;
-  }
-
-  bool get isFormValid {
-    final amountText = amountController.text.replaceAll(',', '');
-    final parsedDouble =
-        double.tryParse(amountText) ?? evaluateMathExpression(amountText);
-    final amount = parsedDouble ?? 0.0;
-
-    bool isValid =
-        amount > 0.005 &&
-        selectedFromCategoryId != null &&
-        selectedToCategoryId != null &&
-        selectedFromCategoryId != selectedToCategoryId;
-
-    if (isValid) {
-      final fromCat = _findCategory(selectedFromCategoryId!);
-      if (fromCat?.type?.isMyAccount == true && _currentFromBalance != null) {
-        if (amount > _currentFromBalance! + 0.005) {
-          isValid = false;
-        }
-      }
-    }
-
-    return isValid;
-  }
+  bool get _isEditing => widget.transaction != null;
 
   @override
   void initState() {
     super.initState();
-    _initializeData();
-    amountController.addListener(_onAmountChanged);
-    amountFocus.addListener(_onAmountFocusChanged);
-    _focusAmountField();
-    _uiRefresh = ValueNotifier<int>(0);
+    _loadInitialData();
   }
 
-  void _onAmountFocusChanged() {
-    _uiRefresh.value++;
-    if (amountFocus.hasFocus) {
-      if (_amountExpression != null && _amountExpression!.isNotEmpty) {
-        amountController.text = _amountExpression!;
-      }
-    } else {
-      final currentText = amountController.text.trim();
-      if (currentText.isEmpty) {
-        _amountExpression = null;
+  @override
+  void dispose() {
+    _amountController.dispose();
+    _descController.dispose();
+    _amountFocus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadInitialData() async {
+    setState(() => _isLoading = true);
+
+    try {
+      final results = await Future.wait([
+        _catController.getCategories(
+          getActiveOnly: true,
+          behaviours: [TypeBehaviour.general],
+        ),
+        _catController.getCategories(
+          getActiveOnly: true,
+          behaviours: [TypeBehaviour.debtor, TypeBehaviour.general],
+        ),
+        _catController.getCategories(
+          getActiveOnly: true,
+          behaviours: [TypeBehaviour.creditor, TypeBehaviour.general],
+        ),
+      ]);
+
+      _accounts = results[0];
+      _expenseCategories = results[1];
+      _incomeCategories = results[2];
+
+      // Fetch balances for accounts
+      final accountIds = _accounts.map((a) => a.id).whereType<int>().toList();
+      _accountBalances = await _catController.getBalancesForCategories(accountIds);
+
+      // Pre-populate if editing or with initials
+      if (_isEditing) {
+        final tx = widget.transaction!;
+        _selectedDate = tx.date ?? DateTime.now();
+        _descController.text = tx.description ?? '';
+        if (tx.amount != null && tx.amount! > 0) {
+          _amountController.text = tx.amount == tx.amount!.toInt()
+              ? tx.amount!.toInt().toString()
+              : tx.amount!.toString();
+        }
+
+        final fromCat = await _catController.getCategoryById(tx.fromCategoryId ?? 0);
+        final toCat = await _catController.getCategoryById(tx.toCategoryId ?? 0);
+
+        final fromIsAcc = fromCat?.type?.behaviour == TypeBehaviour.general;
+        final toIsAcc = toCat?.type?.behaviour == TypeBehaviour.general;
+
+        if (fromIsAcc && toIsAcc) {
+          _type = TransactionType.transfer;
+          _selectedAccount = fromCat;
+          _selectedToAccount = toCat;
+        } else if (fromCat?.type?.behaviour == TypeBehaviour.creditor || (toIsAcc && !fromIsAcc)) {
+          _type = TransactionType.income;
+          _selectedAccount = toCat;
+          _selectedCategory = fromCat;
+        } else {
+          _type = TransactionType.expense;
+          _selectedAccount = fromCat;
+          _selectedCategory = toCat;
+        }
       } else {
-        _amountExpression = currentText;
-        final evaluated = evaluateMathExpression(currentText);
-        if (evaluated != null) {
-          if (evaluated == evaluated.toInt()) {
-            amountController.text = evaluated.toInt().toString();
-          } else {
-            amountController.text = evaluated.toString();
-          }
+        if (widget.initialAmount != null && widget.initialAmount! > 0) {
+          _amountController.text = widget.initialAmount!.toString();
+        }
+        if (widget.initialDescription != null) {
+          _descController.text = widget.initialDescription!;
+        }
+
+        // Default account: first available account
+        if (_accounts.isNotEmpty) {
+          _selectedAccount = _accounts.first;
+        }
+
+        if (widget.initialFromCategoryId != null) {
+          final found = _accounts.where((a) => a.id == widget.initialFromCategoryId);
+          if (found.isNotEmpty) _selectedAccount = found.first;
+        }
+
+        if (widget.initialToCategoryId != null) {
+          final found = _expenseCategories.where((c) => c.id == widget.initialToCategoryId);
+          if (found.isNotEmpty) _selectedCategory = found.first;
         }
       }
+    } catch (e) {
+      debugPrint('Error loading form data: $e');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  void _focusAmountField() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      FocusScope.of(context).requestFocus(amountFocus);
+  void _onTypeChanged(TransactionType type) {
+    if (_type == type) return;
+    setState(() {
+      _type = type;
+      _selectedCategory = null;
+      _selectedToAccount = null;
+
+      // Auto-pick secondary account for transfer if possible
+      if (_type == TransactionType.transfer && _accounts.length > 1) {
+        _selectedToAccount = _accounts.firstWhere(
+          (a) => a.id != _selectedAccount?.id,
+          orElse: () => _accounts.last,
+        );
+      }
     });
   }
 
-  void _onAmountChanged() {
-    _updateBalances();
-    _uiRefresh.value++;
-  }
-
-  Future<double?> _calculateBalance(int? categoryId, bool isFrom) async {
-    if (categoryId == null) return null;
-    try {
-      final cat =
-          _findCategory(categoryId) ??
-          await categoryController.getCategoryById(categoryId);
-
-      double bal;
-      final bhv = cat?.type?.behaviour;
-      if (bhv == TypeBehaviour.creditor || bhv == TypeBehaviour.debtor) {
-        bal = await categoryController.getBalanceByMonthUpToDate(
-          categoryId,
-          selectedDate,
-        );
-      } else {
-        bal = await categoryController.getBalanceByDate(
-          categoryId,
-          selectedDate,
-        );
-      }
-
-      if (isEditing) {
-        final t = widget.transaction!;
-        final sameMonth =
-            t.date!.year == selectedDate.year &&
-            t.date!.month == selectedDate.month;
-
-        final matchesCategory = isFrom
-            ? t.fromCategoryId == categoryId
-            : t.toCategoryId == categoryId;
-
-        if (matchesCategory) {
-          final isSpecialBhv =
-              bhv == TypeBehaviour.creditor || bhv == TypeBehaviour.debtor;
-          final matchesDate = isSpecialBhv
-              ? sameMonth &&
-                    (t.date!.isBefore(selectedDate) ||
-                        DateUtils.isSameDay(t.date!, selectedDate))
-              : (t.date!.isBefore(selectedDate) ||
-                    DateUtils.isSameDay(t.date!, selectedDate));
-
-          if (matchesDate) {
-            if (isFrom) {
-              bal += t.amount!;
-            } else {
-              bal -= t.amount!;
-            }
-          }
-        }
-      }
-      return bal;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<void> _updateBalances() async {
-    final results = await Future.wait([
-      _calculateBalance(selectedFromCategoryId, true),
-      _calculateBalance(selectedToCategoryId, false),
-    ]);
-
-    if (mounted) {
-      _currentFromBalance = results[0];
-      _currentToBalance = results[1];
-      _uiRefresh.value++;
-    }
-  }
-
-  void _initializeData() {
-    selectedFromCategoryId = widget.initialFromCategoryId;
-    selectedToCategoryId = widget.initialToCategoryId;
-
-    loadFieldOrder();
-    loadCategories();
-
-    if (widget.initialAmount != null) {
-      amountController.text = widget.initialAmount!.toString();
-    }
-    if (widget.initialDescription != null) {
-      descriptionController.text = widget.initialDescription!;
-    }
-
-    if (isEditing) {
-      final t = widget.transaction!;
-      selectedDate = t.date ?? DateTime.now();
-      amountController.text = (t.amount != null && t.amount! > 0)
-          ? t.amount!.toString()
-          : "";
-      descriptionController.text = t.description ?? "";
-      selectedFromCategoryId = t.fromCategoryId;
-      selectedToCategoryId = t.toCategoryId;
-      isActive = t.isActive ?? true;
-      _updateBalances();
-    }
-  }
-
-  Future<void> loadCategories() async {
-    final results = await Future.wait([
-      categoryController.getCategories(
-        getActiveOnly: true,
-        behaviours: [TypeBehaviour.general, TypeBehaviour.creditor],
-      ),
-      categoryController.getCategories(
-        getActiveOnly: true,
-        behaviours: [TypeBehaviour.general, TypeBehaviour.debtor],
-      ),
-    ]);
-
-    fromCategories = results[0];
-    toCategories = results[1];
-    _uiRefresh.value++;
-  }
-
-  Future<void> pickDate() async {
-    final colorScheme = Theme.of(context).colorScheme;
-    final DateTime? picked = await showDatePicker(
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
       context: context,
-      initialDate: selectedDate,
+      initialDate: _selectedDate,
       firstDate: DateTime(2020),
       lastDate: DateTime(2050),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: colorScheme.brightness == Brightness.light
-                ? ColorScheme.light(primary: colorScheme.primary)
-                : ColorScheme.dark(
-                    primary: colorScheme.primary,
-                    surface: colorScheme.surface,
-                  ),
-          ),
-          child: child!,
-        );
-      },
     );
-    if (picked != null && picked != selectedDate) {
-      selectedDate = picked;
-      _updateBalances();
-      _jumpToNextEmptyField();
+    if (picked != null) {
+      setState(() => _selectedDate = picked);
     }
   }
 
-  Future<void> _showCategorySelector({required bool isTo}) async {
-    final colorScheme = Theme.of(context).colorScheme;
-    final otherSelectedId = isTo
-        ? selectedFromCategoryId
-        : selectedToCategoryId;
-
-    final List<TypeBehaviour> allowedBehaviours = isTo
-        ? [TypeBehaviour.general, TypeBehaviour.debtor]
-        : [TypeBehaviour.general, TypeBehaviour.creditor];
-
-    // Fetch smart suggestions based on the other side's selection
-    final suggestions = await transactionController.getSuggestedCategories(
-      baseCategoryId: otherSelectedId,
-      suggestsTo: isTo,
-      allowedBehaviours: allowedBehaviours,
-    );
-    final suggestionIds = suggestions.map((c) => c.id).toSet();
-
-    final categories = isTo ? toCategories : fromCategories;
-    List<CategoryModel> available = categories
-        .where((c) => c.id != otherSelectedId)
-        .toList();
-
-    final amountText = amountController.text.replaceAll(',', '');
-    final amount = double.tryParse(amountText) ?? 0.0;
-
-    if (!isTo && amount > 0.005) {
-      if (!mounted) return;
-
-      final accountCategoryIds = available
-          .where((cat) => cat.type?.isMyAccount == true && cat.id != null)
-          .map((cat) => cat.id!)
-          .toList();
-      final balances = await categoryController.getBalancesForCategories(
-        accountCategoryIds,
-        date: selectedDate,
-      );
-
-      available = available.where((cat) {
-        if (cat.type?.isMyAccount == true) {
-          double bal = balances[cat.id] ?? 0.0;
-          if (isEditing &&
-              widget.transaction!.fromCategoryId == cat.id &&
-              (widget.transaction!.date!.isBefore(selectedDate) ||
-                  DateUtils.isSameDay(
-                    widget.transaction!.date!,
-                    selectedDate,
-                  ))) {
-            bal += widget.transaction!.amount!;
-          }
-          return bal >= amount - 0.005;
-        }
-        return true;
-      }).toList();
-    }
-
-    // Reorder: Suggestions first, then others alphabetically
-    final List<CategoryModel> sorted = [];
-    final availableById = {
-      for (final category in available)
-        if (category.id != null) category.id: category,
-    };
-
-    // Add suggestions first
-    for (var s in suggestions) {
-      final category = availableById[s.id];
-      if (category != null) {
-        sorted.add(category);
-      }
-    }
-
-    // Add remaining categories alphabetically
-    final remaining = available
-        .where((c) => !suggestionIds.contains(c.id))
-        .toList();
-    remaining.sort((a, b) => (a.name ?? "").compareTo(b.name ?? ""));
-    sorted.addAll(remaining);
-
-    if (!mounted) return;
+  void _showAccountPicker({required bool isDestination}) {
+    final available = isDestination
+        ? _accounts.where((a) => a.id != _selectedAccount?.id).toList()
+        : _accounts;
 
     SearchableSelector.show<CategoryModel>(
       context: context,
-      items: sorted,
-      title: "Select ${isTo ? 'To' : 'From'}",
-      itemTitle: (cat) => cat.name ?? "",
+      items: available,
+      title: isDestination ? "Transfer To Account" : "Select Account",
+      itemTitle: (cat) => cat.name ?? "Account",
       itemSubtitle: (cat) {
-        if (suggestionIds.contains(cat.id)) {
-          return Text(
-            "Suggested",
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-              color: colorScheme.secondary,
-            ),
-          );
-        }
-        return null;
-      },
-      itemLeading: (cat) {
-        final isSuggested = suggestionIds.contains(cat.id);
-        return CircleAvatar(
-          backgroundColor: isSuggested
-              ? colorScheme.secondaryContainer
-              : colorScheme.primary.withValues(alpha: 0.1),
-          child: Icon(
-            isSuggested ? Icons.auto_awesome : Icons.category_outlined,
-            color: isSuggested ? colorScheme.secondary : colorScheme.primary,
-            size: 20,
+        final bal = _accountBalances[cat.id] ?? 0.0;
+        return Text(
+          "Balance: ₹${bal.toStringAsFixed(2)}",
+          style: TextStyle(
+            fontSize: 12,
+            color: bal >= 0 ? Colors.green[700] : Colors.red[700],
           ),
         );
       },
+      itemLeading: (cat) => CircleAvatar(
+        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+        child: Icon(
+          Icons.account_balance_wallet_outlined,
+          color: Theme.of(context).colorScheme.primary,
+          size: 20,
+        ),
+      ),
       isItemSelected: (cat) =>
-          (isTo ? selectedToCategoryId : selectedFromCategoryId) == cat.id,
+          (isDestination ? _selectedToAccount?.id : _selectedAccount?.id) == cat.id,
       onItemSelected: (cat) {
-        if (isTo) {
-          selectedToCategoryId = cat.id;
-        } else {
-          selectedFromCategoryId = cat.id;
-        }
-        _updateBalances();
-        _jumpToNextEmptyField();
-      },
-      addNewLabel: "Add New Category",
-      onAddNew: () async {
-        final result = await Navigator.push<dynamic>(
-          context,
-          MaterialPageRoute(builder: (context) => CategoryForm()),
-        );
-
-        if (result != null) {
-          await loadCategories();
-          if (result is CategoryModel) {
-            if (isTo) {
-              selectedToCategoryId = result.id;
-            } else {
-              selectedFromCategoryId = result.id;
-            }
+        setState(() {
+          if (isDestination) {
+            _selectedToAccount = cat;
+          } else {
+            _selectedAccount = cat;
           }
-          await _updateBalances();
-          if (!mounted) return;
-          _jumpToNextEmptyField();
-        }
+        });
       },
     );
   }
 
-  Future<void> loadFieldOrder() async {
-    final prefs = await SharedPreferences.getInstance();
-    isFromOnLeft = prefs.getBool("is_from_on_left") ?? true;
-    _uiRefresh.value++;
+  void _showCategoryPicker() {
+    final items = _type == TransactionType.income ? _incomeCategories : _expenseCategories;
+    final title = _type == TransactionType.income ? "Income Source" : "Expense Category";
+
+    SearchableSelector.show<CategoryModel>(
+      context: context,
+      items: items,
+      title: title,
+      itemTitle: (cat) => cat.name ?? "",
+      itemLeading: (cat) => CircleAvatar(
+        backgroundColor: (_type == TransactionType.income ? Colors.green : Colors.red)
+            .withValues(alpha: 0.1),
+        child: Icon(
+          _type == TransactionType.income ? Icons.arrow_downward_rounded : Icons.shopping_bag_outlined,
+          color: _type == TransactionType.income ? Colors.green : Colors.red,
+          size: 20,
+        ),
+      ),
+      isItemSelected: (cat) => _selectedCategory?.id == cat.id,
+      onItemSelected: (cat) {
+        setState(() => _selectedCategory = cat);
+      },
+    );
   }
 
-  Future<void> saveFieldOrder(bool fromOnLeft) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool("is_from_on_left", fromOnLeft);
-  }
-
-  void _swapFields() {
-    isFromOnLeft = !isFromOnLeft;
-    _uiRefresh.value++;
-    saveFieldOrder(isFromOnLeft);
-  }
-
-  void _jumpToNextEmptyField() {
-    if (amountController.text.isEmpty ||
-        amountController.text == "0" ||
-        amountController.text == "0.0") {
-      FocusScope.of(context).requestFocus(amountFocus);
-      return;
-    }
-
-    if (isFromOnLeft) {
-      if (selectedFromCategoryId == null) {
-        _showCategorySelector(isTo: false);
-        return;
-      }
-      if (selectedToCategoryId == null) {
-        _showCategorySelector(isTo: true);
-        return;
-      }
-    } else {
-      if (selectedToCategoryId == null) {
-        _showCategorySelector(isTo: true);
-        return;
-      }
-      if (selectedFromCategoryId == null) {
-        _showCategorySelector(isTo: false);
-        return;
-      }
-    }
-
-    FocusScope.of(context).requestFocus(descFocus);
-  }
-
-  Future<void> saveTransaction() async {
+  Future<void> _save() async {
     final colorScheme = Theme.of(context).colorScheme;
-    final amountText = amountController.text.replaceAll(',', '');
-    final evaluated =
-        double.tryParse(amountText) ?? evaluateMathExpression(amountText);
-    final amountStr = evaluated != null ? evaluated.toString() : amountText;
+    final text = _amountController.text.trim();
+    final amount = double.tryParse(text) ?? TransactionUtils.evaluateMathExpression(text);
 
-    try {
-      await transactionController.prepareAndSave(
-        isEditing: isEditing,
-        oldTransaction: widget.transaction,
-        amountStr: amountStr,
-        description: descriptionController.text,
-        fromCategoryId: selectedFromCategoryId,
-        toCategoryId: selectedToCategoryId,
-        date: selectedDate,
-        isActive: isActive,
-      );
-      _amountExpression = null;
-
-      if (!mounted) return;
-      Navigator.pop(context, true);
-    } on FormatException catch (e) {
-      // Validation failure — show the controller's message
+    if (amount == null || amount <= 0.005) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.message),
+          content: const Text("Please enter a valid amount"),
           backgroundColor: colorScheme.error,
           behavior: SnackBarBehavior.floating,
         ),
       );
+      return;
+    }
+
+    int? fromId;
+    int? toId;
+
+    switch (_type) {
+      case TransactionType.expense:
+        fromId = _selectedAccount?.id;
+        toId = _selectedCategory?.id;
+        break;
+      case TransactionType.income:
+        fromId = _selectedCategory?.id;
+        toId = _selectedAccount?.id;
+        break;
+      case TransactionType.transfer:
+        fromId = _selectedAccount?.id;
+        toId = _selectedToAccount?.id;
+        break;
+    }
+
+    if (fromId == null || toId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_type == TransactionType.transfer
+              ? "Please select both source and destination accounts"
+              : "Please select both account and category"),
+          backgroundColor: colorScheme.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (fromId == toId) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text("Source and destination cannot be identical"),
+          backgroundColor: colorScheme.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isSaving = true);
+
+    try {
+      await _txController.prepareAndSave(
+        isEditing: _isEditing,
+        oldTransaction: widget.transaction,
+        amountStr: amount.toString(),
+        description: _descController.text,
+        fromCategoryId: fromId,
+        toCategoryId: toId,
+        date: _selectedDate,
+        isActive: widget.transaction?.isActive ?? true,
+      );
+
+      if (!mounted) return;
+      Navigator.pop(context, true);
     } catch (e) {
-      // Unexpected DB or system error
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -545,481 +362,497 @@ class _TransactionFormState extends State<TransactionForm> {
           behavior: SnackBarBehavior.floating,
         ),
       );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _delete() async {
+    if (!_isEditing || widget.transaction?.id == null) return;
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Delete Transaction"),
+        content: const Text("Are you sure you want to delete this transaction?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("Cancel"),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text("Delete"),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      await _txController.deleteTransaction(widget.transaction!.id!);
+      if (!mounted) return;
+      Navigator.pop(context, true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
 
-    return ValueListenableBuilder<int>(
-      valueListenable: _uiRefresh,
-      builder: (context, _, _) {
-        return Container(
-          decoration: BoxDecoration(
-            color: colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 24, top: 20, right: 24),
-                child: _buildHeader(context),
-              ),
-              const SizedBox(height: 24),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    final Color typeColor = switch (_type) {
+      TransactionType.expense => const Color(0xFFE53935),
+      TransactionType.income => const Color(0xFF2E7D32),
+      TransactionType.transfer => const Color(0xFF1E88E5),
+    };
+
+    return Container(
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: _isLoading
+          ? const SizedBox(height: 300, child: Center(child: CircularProgressIndicator()))
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Drag handle
+                Center(
+                  child: Container(
+                    margin: const EdgeInsets.only(top: 12),
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: colorScheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+
+                // Header
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 16, 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _buildAmountAndDateRow(context),
-                      const SizedBox(height: 12),
-                      _buildCategorySelection(context),
-                      const SizedBox(height: 24),
-                      _buildDescriptionField(context),
-                      const SizedBox(height: 32),
-                      _buildSaveButton(context),
-                      const SizedBox(height: 20),
+                      Text(
+                        _isEditing ? "Edit Transaction" : "New Transaction",
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontFamily: 'Outfit',
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          if (_isEditing)
+                            IconButton(
+                              onPressed: _delete,
+                              icon: const Icon(Icons.delete_outline, color: Colors.red),
+                              tooltip: "Delete",
+                            ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(context),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
-              ),
-              if (amountFocus.hasFocus) ...[
-                CalculatorKeyboard(
-                  onKeyPressed: (key) {
-                    final text = amountController.text;
-                    final selection = amountController.selection;
 
-                    int start = selection.start;
-                    int end = selection.end;
-                    if (start < 0) {
-                      start = text.length;
-                      end = text.length;
-                    }
+                // Top Segmented Type Bar (Expense / Income / Transfer)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: isDark ? colorScheme.surfaceContainerHighest : Colors.grey[200],
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: [
+                        _buildTypeTab(
+                          label: "Expense",
+                          type: TransactionType.expense,
+                          activeColor: const Color(0xFFE53935),
+                        ),
+                        _buildTypeTab(
+                          label: "Income",
+                          type: TransactionType.income,
+                          activeColor: const Color(0xFF2E7D32),
+                        ),
+                        _buildTypeTab(
+                          label: "Transfer",
+                          type: TransactionType.transfer,
+                          activeColor: const Color(0xFF1E88E5),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
 
-                    final newText = text.replaceRange(start, end, key);
-                    amountController.text = newText;
+                // Scrollable Form Body
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 12),
 
-                    amountController.selection = TextSelection.collapsed(
-                      offset: start + key.length,
-                    );
-                  },
-                  onClear: () {
-                    amountController.clear();
-                  },
-                  onBackspace: () {
-                    final text = amountController.text;
-                    final selection = amountController.selection;
-                    if (text.isEmpty) return;
+                        // Amount Input Display
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? colorScheme.surfaceContainerLow
+                                : Colors.grey[50],
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: typeColor.withValues(alpha: 0.3),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Text(
+                                "₹ ",
+                                style: TextStyle(
+                                  fontFamily: 'Outfit',
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.bold,
+                                  color: typeColor,
+                                ),
+                              ),
+                              Expanded(
+                                child: TextField(
+                                  controller: _amountController,
+                                  focusNode: _amountFocus,
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                  style: TextStyle(
+                                    fontFamily: 'Outfit',
+                                    fontSize: 32,
+                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.onSurface,
+                                  ),
+                                  decoration: InputDecoration(
+                                    hintText: "0.00",
+                                    hintStyle: TextStyle(
+                                      color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                                    ),
+                                    border: InputBorder.none,
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
 
-                    int start = selection.start;
-                    int end = selection.end;
-                    if (start < 0) {
-                      start = text.length;
-                      end = text.length;
-                    }
+                        const SizedBox(height: 16),
 
-                    if (start == end) {
-                      if (start > 0) {
-                        final newText = text.replaceRange(start - 1, start, '');
-                        amountController.text = newText;
-                        amountController.selection = TextSelection.collapsed(
-                          offset: start - 1,
-                        );
-                      }
-                    } else {
-                      final newText = text.replaceRange(start, end, '');
-                      amountController.text = newText;
-                      amountController.selection = TextSelection.collapsed(
-                        offset: start,
-                      );
-                    }
-                  },
-                  onDone: () {
-                    amountFocus.unfocus();
-                    _jumpToNextEmptyField();
-                    // FocusScope.of(context).requestFocus(fromFocus);
-                  },
+                        // Account Selection Card
+                        if (_type != TransactionType.transfer) ...[
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildSelectorTile(
+                                  label: _type == TransactionType.income ? "Deposit To" : "Pay From",
+                                  value: _selectedAccount?.name ?? "Select Account",
+                                  icon: Icons.account_balance_wallet_outlined,
+                                  color: colorScheme.primary,
+                                  onTap: () => _showAccountPicker(isDestination: false),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _buildSelectorTile(
+                                  label: "Date",
+                                  value: DateFormat('d MMM yyyy').format(_selectedDate),
+                                  icon: Icons.calendar_today_outlined,
+                                  color: colorScheme.secondary,
+                                  onTap: _pickDate,
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 16),
+
+                          // Quick Category Picker
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                _type == TransactionType.income ? "Income Category" : "Expense Category",
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontFamily: 'Outfit',
+                                  fontWeight: FontWeight.bold,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: _showCategoryPicker,
+                                icon: const Icon(Icons.search, size: 16),
+                                label: const Text("All Categories"),
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: EdgeInsets.zero,
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 8),
+
+                          _buildCategoryChips(),
+                        ] else ...[
+                          // Transfer Layout: From Account -> To Account
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildSelectorTile(
+                                  label: "From Account",
+                                  value: _selectedAccount?.name ?? "Select",
+                                  icon: Icons.upload_rounded,
+                                  color: Colors.red[700]!,
+                                  onTap: () => _showAccountPicker(isDestination: false),
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                child: Icon(Icons.arrow_forward_rounded, color: colorScheme.primary),
+                              ),
+                              Expanded(
+                                child: _buildSelectorTile(
+                                  label: "To Account",
+                                  value: _selectedToAccount?.name ?? "Select",
+                                  icon: Icons.download_rounded,
+                                  color: Colors.green[700]!,
+                                  onTap: () => _showAccountPicker(isDestination: true),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          _buildSelectorTile(
+                            label: "Date",
+                            value: DateFormat('d MMM yyyy').format(_selectedDate),
+                            icon: Icons.calendar_today_outlined,
+                            color: colorScheme.secondary,
+                            onTap: _pickDate,
+                          ),
+                        ],
+
+                        const SizedBox(height: 16),
+
+                        // Note / Description
+                        TextField(
+                          controller: _descController,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: InputDecoration(
+                            hintText: "Add note / description (optional)",
+                            prefixIcon: const Icon(Icons.edit_note_rounded, size: 22),
+                            filled: true,
+                            fillColor: isDark ? colorScheme.surfaceContainerLow : Colors.grey[100],
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide.none,
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          ),
+                        ),
+
+                        const SizedBox(height: 24),
+
+                        // Save Button
+                        SizedBox(
+                          width: double.infinity,
+                          height: 52,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: typeColor,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            onPressed: _isSaving ? null : _save,
+                            child: _isSaving
+                                ? const SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                  )
+                                : Text(
+                                    _isEditing
+                                        ? "Update Transaction"
+                                        : "Save ${_type.name[0].toUpperCase()}${_type.name.substring(1)}",
+                                    style: const TextStyle(
+                                      fontFamily: 'Outfit',
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 24),
+                      ],
+                    ),
+                  ),
                 ),
               ],
-            ],
-          ),
-        );
-      },
+            ),
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Column(
-      children: [
-        Center(
-          child: Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: colorScheme.outlineVariant,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-        ),
-        const SizedBox(height: 20),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              isEditing ? "Edit Transaction" : "New Transaction",
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface,
-              ),
-            ),
-            IconButton(
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close_rounded),
-              style: IconButton.styleFrom(
-                backgroundColor: colorScheme.surfaceContainerHighest.withValues(
-                  alpha: 0.5,
-                ),
-                foregroundColor: colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAmountAndDateRow(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          flex: 3,
-          child: TextField(
-            controller: amountController,
-            focusNode: amountFocus,
-            autofocus: true,
-            keyboardType: TextInputType.none,
-            textInputAction: TextInputAction.next,
-            onSubmitted: (_) => _jumpToNextEmptyField(),
-            style: Theme.of(context).textTheme.displayLarge?.copyWith(
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
-            textAlign: TextAlign.start,
-            decoration: InputDecoration(
-              hintText: "0.00",
-              prefixText: "₹ ",
-              prefixStyle: Theme.of(context).textTheme.displayLarge?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              filled: false,
-              hintStyle: TextStyle(
-                color: Theme.of(
-                  context,
-                ).colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          flex: 2,
-          child: SelectorCard(
-            label: "Date",
-            value: "${selectedDate.day} ${_getMonth(selectedDate.month)}",
-            icon: Icons.calendar_today_rounded,
-            onTap: pickDate,
-            showChevron: false,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCategorySelection(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+  Widget _buildTypeTab({
+    required String label,
+    required TransactionType type,
+    required Color activeColor,
+  }) {
+    final isSelected = _type == type;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colorScheme.primaryContainer.withValues(
-          alpha: isDark ? 0.15 : 0.4,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colorScheme.primary.withValues(alpha: 0.1)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _buildCategoryItem(
-              context,
-              isTo: !isFromOnLeft,
-              currentBalance: isFromOnLeft
-                  ? _currentFromBalance
-                  : _currentToBalance,
+
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => _onTypeChanged(type),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? (isDark ? activeColor.withValues(alpha: 0.3) : Colors.white)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: isSelected && !isDark
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Center(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'Outfit',
+                fontSize: 14,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                color: isSelected
+                    ? (isDark ? Colors.white : activeColor)
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
-          GestureDetector(
-            onTap: () {
-              final fromCat = selectedFromCategoryId != null
-                  ? _findCategory(selectedFromCategoryId!)
-                  : null;
-              final toCat = selectedToCategoryId != null
-                  ? _findCategory(selectedToCategoryId!)
-                  : null;
+        ),
+      ),
+    );
+  }
 
-              bool fromIsGeneral =
-                  fromCat != null &&
-                  fromCat.type?.behaviour != TypeBehaviour.creditor &&
-                  fromCat.type?.behaviour != TypeBehaviour.debtor;
-              bool toIsGeneral =
-                  toCat != null &&
-                  toCat.type?.behaviour != TypeBehaviour.creditor &&
-                  toCat.type?.behaviour != TypeBehaviour.debtor;
+  Widget _buildSelectorTile({
+    required String label,
+    required String value,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colorScheme = Theme.of(context).colorScheme;
 
-              if (fromIsGeneral && toIsGeneral) {
-                final temp = selectedFromCategoryId;
-                selectedFromCategoryId = selectedToCategoryId;
-                selectedToCategoryId = temp;
-                _updateBalances();
-              } else {
-                _swapFields();
-              }
-            },
-            onDoubleTap: _swapFields,
-            child: Container(
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: isDark ? colorScheme.surfaceContainerLow : Colors.grey[100],
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        ),
+        child: Row(
+          children: [
+            Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: colorScheme.surface,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: colorScheme.primary.withValues(alpha: 0.2),
-                ),
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(
-                Icons.swap_horiz_rounded,
-                color: colorScheme.primary,
-                size: 20,
+              child: Icon(icon, color: color, size: 20),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontFamily: 'Outfit',
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Outfit',
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-          Expanded(
-            child: _buildCategoryItem(
-              context,
-              isTo: isFromOnLeft,
-              currentBalance: isFromOnLeft
-                  ? _currentToBalance
-                  : _currentFromBalance,
+            Icon(Icons.arrow_drop_down, color: colorScheme.onSurfaceVariant, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryChips() {
+    final list = _type == TransactionType.income ? _incomeCategories : _expenseCategories;
+    final displayList = list.take(6).toList();
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        ...displayList.map((cat) {
+          final isSelected = _selectedCategory?.id == cat.id;
+          return ChoiceChip(
+            label: Text(cat.name ?? ""),
+            labelStyle: TextStyle(
+              fontFamily: 'Outfit',
+              fontSize: 13,
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
             ),
-          ),
-        ],
-      ),
+            selected: isSelected,
+            onSelected: (val) {
+              if (val) setState(() => _selectedCategory = cat);
+            },
+          );
+        }),
+        ActionChip(
+          avatar: const Icon(Icons.add, size: 16),
+          label: const Text("More"),
+          labelStyle: const TextStyle(fontFamily: 'Outfit', fontSize: 13),
+          onPressed: _showCategoryPicker,
+        ),
+      ],
     );
-  }
-
-  Widget _buildDescriptionField(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return TextField(
-      controller: descriptionController,
-      focusNode: descFocus,
-      style: TextStyle(fontFamily: 'Outfit', color: colorScheme.onSurface),
-      decoration: InputDecoration(
-        labelText: "Description",
-        hintText: "What was this for?",
-        prefixIcon: Icon(
-          Icons.notes_rounded,
-          color: colorScheme.onSurfaceVariant,
-        ),
-        filled: true,
-        fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
-        labelStyle: TextStyle(color: colorScheme.onSurfaceVariant),
-        hintStyle: TextStyle(
-          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-        ),
-      ),
-      textInputAction: TextInputAction.done,
-      onSubmitted: (_) {
-        if (isFormValid) {
-          saveTransaction();
-        }
-      },
-    );
-  }
-
-  Widget _buildSaveButton(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      height: 56,
-      width: double.infinity,
-      child: ElevatedButton(
-        onPressed: isFormValid ? saveTransaction : null,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: colorScheme.primary,
-          foregroundColor: colorScheme.onPrimary,
-          disabledBackgroundColor: colorScheme.onSurface.withValues(
-            alpha: 0.12,
-          ),
-          disabledForegroundColor: colorScheme.onSurface.withValues(
-            alpha: 0.38,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          elevation: 0,
-        ),
-        child: Text(
-          isEditing ? "Update Transaction" : "Save Transaction",
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: colorScheme.onPrimary,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCategoryItem(
-    BuildContext context, {
-    required bool isTo,
-    double? currentBalance,
-  }) {
-    final selectedId = isTo ? selectedToCategoryId : selectedFromCategoryId;
-    final cat = selectedId != null ? _findCategory(selectedId) : null;
-
-    final amountText = amountController.text.replaceAll(',', '');
-    final amount =
-        double.tryParse(amountText) ??
-        evaluateMathExpression(amountText) ??
-        0.0;
-
-    return CategoryItem(
-      category: cat,
-      isTo: isTo,
-      currentBalance: currentBalance,
-      amount: amount,
-      onTap: () => _showCategorySelector(isTo: isTo),
-    );
-  }
-
-  String _getMonth(int month) {
-    return TransactionUtils.getMonthName(month);
-  }
-
-  @override
-  void dispose() {
-    amountFocus.removeListener(_onAmountFocusChanged);
-    amountController.dispose();
-    descriptionController.dispose();
-    amountFocus.dispose();
-    fromFocus.dispose();
-    toFocus.dispose();
-    descFocus.dispose();
-    _uiRefresh.dispose();
-    super.dispose();
-  }
-}
-
-double? evaluateMathExpression(String input) {
-  final clean = input.replaceAll(' ', '').replaceAll(',', '');
-  if (clean.isEmpty) return null;
-
-  int pos = 0;
-
-  late final double Function() parseExpression;
-  late final double Function() parseTerm;
-  late final double Function() parseFactor;
-
-  parseExpression = () {
-    double result = parseTerm();
-    while (pos < clean.length) {
-      final op = clean[pos];
-      if (op == '+' || op == '-') {
-        pos++;
-        final nextTerm = parseTerm();
-        if (op == '+') {
-          result += nextTerm;
-        } else {
-          result -= nextTerm;
-        }
-      } else {
-        break;
-      }
-    }
-    return result;
-  };
-
-  parseTerm = () {
-    double result = parseFactor();
-    while (pos < clean.length) {
-      final op = clean[pos];
-      if (op == '*' || op == '/') {
-        pos++;
-        final nextFactor = parseFactor();
-        if (op == '*') {
-          result *= nextFactor;
-        } else {
-          if (nextFactor == 0) throw Exception("Division by zero");
-          result /= nextFactor;
-        }
-      } else {
-        break;
-      }
-    }
-    return result;
-  };
-
-  parseFactor = () {
-    double val;
-    if (pos < clean.length && clean[pos] == '(') {
-      pos++; // consume '('
-      val = parseExpression();
-      if (pos < clean.length && clean[pos] == ')') {
-        pos++; // consume ')'
-      }
-    } else {
-      final start = pos;
-      if (pos < clean.length && (clean[pos] == '-' || clean[pos] == '+')) {
-        pos++;
-      }
-      while (pos < clean.length &&
-          ((clean[pos].codeUnitAt(0) >= 48 && clean[pos].codeUnitAt(0) <= 57) ||
-              clean[pos] == '.')) {
-        pos++;
-      }
-      if (start == pos) {
-        throw Exception("Expected number");
-      }
-      final numStr = clean.substring(start, pos);
-      final parsed = double.tryParse(numStr);
-      if (parsed == null) throw Exception("Invalid number: $numStr");
-      val = parsed;
-    }
-
-    while (pos < clean.length && clean[pos] == '%') {
-      pos++;
-      val = val / 100.0;
-    }
-    return val;
-  };
-
-  try {
-    final result = parseExpression();
-    if (pos < clean.length) {
-      throw Exception("Unexpected characters");
-    }
-    return result;
-  } catch (_) {
-    return null;
   }
 }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:fintracker/ui/screens/homePage/home_screen.dart';
 import 'package:fintracker/controllers/theme_controller.dart';
 import 'package:fintracker/services/app_theme.dart';

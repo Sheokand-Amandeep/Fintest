@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Centralized UI constants for consistent styling across the app.
 /// This file contains common spacing, sizing, and styling values
@@ -65,32 +65,74 @@ class UIConstants {
   static const EdgeInsets paddingAllL = EdgeInsets.all(paddingL);
   static const EdgeInsets paddingAllXL = EdgeInsets.all(paddingXL);
 
-  static const EdgeInsets paddingHorizontalM = EdgeInsets.symmetric(horizontal: paddingM);
-  static const EdgeInsets paddingHorizontalL = EdgeInsets.symmetric(horizontal: paddingL);
-  static const EdgeInsets paddingHorizontalXL = EdgeInsets.symmetric(horizontal: paddingXL);
-  static const EdgeInsets paddingHorizontalXXL = EdgeInsets.symmetric(horizontal: paddingXXL);
+  static const EdgeInsets paddingHorizontalM = EdgeInsets.symmetric(
+    horizontal: paddingM,
+  );
+  static const EdgeInsets paddingHorizontalL = EdgeInsets.symmetric(
+    horizontal: paddingL,
+  );
+  static const EdgeInsets paddingHorizontalXL = EdgeInsets.symmetric(
+    horizontal: paddingXL,
+  );
+  static const EdgeInsets paddingHorizontalXXL = EdgeInsets.symmetric(
+    horizontal: paddingXXL,
+  );
 
-  static const EdgeInsets paddingVerticalS = EdgeInsets.symmetric(vertical: paddingS);
-  static const EdgeInsets paddingVerticalM = EdgeInsets.symmetric(vertical: paddingM);
-  static const EdgeInsets paddingVerticalL = EdgeInsets.symmetric(vertical: paddingL);
-  static const EdgeInsets paddingVerticalXL = EdgeInsets.symmetric(vertical: paddingXL);
+  static const EdgeInsets paddingVerticalS = EdgeInsets.symmetric(
+    vertical: paddingS,
+  );
+  static const EdgeInsets paddingVerticalM = EdgeInsets.symmetric(
+    vertical: paddingM,
+  );
+  static const EdgeInsets paddingVerticalL = EdgeInsets.symmetric(
+    vertical: paddingL,
+  );
+  static const EdgeInsets paddingVerticalXL = EdgeInsets.symmetric(
+    vertical: paddingXL,
+  );
 
-  static const EdgeInsets marginHorizontalXS = EdgeInsets.symmetric(horizontal: marginXS);
-  static const EdgeInsets marginHorizontalS = EdgeInsets.symmetric(horizontal: marginS);
-  static const EdgeInsets marginHorizontalM = EdgeInsets.symmetric(horizontal: marginM);
-  static const EdgeInsets marginHorizontalL = EdgeInsets.symmetric(horizontal: marginL);
+  static const EdgeInsets marginHorizontalXS = EdgeInsets.symmetric(
+    horizontal: marginXS,
+  );
+  static const EdgeInsets marginHorizontalS = EdgeInsets.symmetric(
+    horizontal: marginS,
+  );
+  static const EdgeInsets marginHorizontalM = EdgeInsets.symmetric(
+    horizontal: marginM,
+  );
+  static const EdgeInsets marginHorizontalL = EdgeInsets.symmetric(
+    horizontal: marginL,
+  );
 
-  static const EdgeInsets marginVerticalXS = EdgeInsets.symmetric(vertical: marginXS);
-  static const EdgeInsets marginVerticalS = EdgeInsets.symmetric(vertical: marginS);
-  static const EdgeInsets marginVerticalM = EdgeInsets.symmetric(vertical: marginM);
+  static const EdgeInsets marginVerticalXS = EdgeInsets.symmetric(
+    vertical: marginXS,
+  );
+  static const EdgeInsets marginVerticalS = EdgeInsets.symmetric(
+    vertical: marginS,
+  );
+  static const EdgeInsets marginVerticalM = EdgeInsets.symmetric(
+    vertical: marginM,
+  );
 
   // Common Border Radius
-  static final BorderRadius borderRadiusSmall = BorderRadius.circular(radiusSmall);
-  static final BorderRadius borderRadiusMedium = BorderRadius.circular(radiusMedium);
-  static final BorderRadius borderRadiusLarge = BorderRadius.circular(radiusLarge);
-  static final BorderRadius borderRadiusXLarge = BorderRadius.circular(radiusXLarge);
-  static final BorderRadius borderRadiusXXLarge = BorderRadius.circular(radiusXXLarge);
-  static final BorderRadius borderRadiusCircular = BorderRadius.circular(radiusCircular);
+  static final BorderRadius borderRadiusSmall = BorderRadius.circular(
+    radiusSmall,
+  );
+  static final BorderRadius borderRadiusMedium = BorderRadius.circular(
+    radiusMedium,
+  );
+  static final BorderRadius borderRadiusLarge = BorderRadius.circular(
+    radiusLarge,
+  );
+  static final BorderRadius borderRadiusXLarge = BorderRadius.circular(
+    radiusXLarge,
+  );
+  static final BorderRadius borderRadiusXXLarge = BorderRadius.circular(
+    radiusXXLarge,
+  );
+  static final BorderRadius borderRadiusCircular = BorderRadius.circular(
+    radiusCircular,
+  );
 
   // Common Box Shadows
   static List<BoxShadow> shadowForColor(Color color, {double alpha = 0.1}) {

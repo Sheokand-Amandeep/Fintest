@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:fintracker/models/category_model.dart';
 import 'package:fintracker/ui/utils/utils.dart';
 
@@ -25,7 +25,9 @@ class CategoryItem extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     bool shouldShowRed = false;
-    if (!isTo && category?.type?.isMyAccount == true && currentBalance != null) {
+    if (!isTo &&
+        category?.type?.isMyAccount == true &&
+        currentBalance != null) {
       if (amount > currentBalance! + 0.005) {
         shouldShowRed = true;
       }

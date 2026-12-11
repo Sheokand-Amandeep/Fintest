@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:fintracker/controllers/type_controller.dart';
 import 'package:fintracker/models/type_model.dart';
 import 'package:fintracker/ui/utils/utils.dart';
